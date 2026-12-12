@@ -61,36 +61,44 @@ def render_figure_4_outliers_and_coldstart(metrics: dict, clean_train_runtimes: 
     fig.subplots_adjust(left=0.055, right=0.965, top=0.77, bottom=0.16, wspace=0.49)
 
     # Panel A: Distribución limpia de duración en Train (resaltando rango narrativo estándar 80-130 min)
-    counts, edges = np.histogram(clean_train_runtimes, bins=24, range=(38.0, 150.0))
+    iqr_bounds = rt_diag.get("iqr_bounds", [33.5, 157.5])
+    iqr_lo = float(iqr_bounds[0]) if len(iqr_bounds) >= 2 else 33.5
+    iqr_hi = float(iqr_bounds[1]) if len(iqr_bounds) >= 2 else 157.5
+    counts, edges = np.histogram(clean_train_runtimes, bins=24, range=(iqr_lo, iqr_hi))
     centers = 0.5 * (edges[:-1] + edges[1:])
     widths = (edges[1:] - edges[:-1]) * 0.88
     colors_hist = [SWD_PALETTE["accent"] if (80.0 <= c <= 130.0) else SWD_PALETTE["context_light"] for c in centers]
     ax1.bar(centers, counts, width=widths, color=colors_hist, edgecolor="white", linewidth=0.5, zorder=3)
 
-    y_top_a = max(counts) * 1.19
+    y_top_a = max(counts) * 1.21
     ax1.set_ylim(0, y_top_a)
-    ax1.axvline(38.0, color=SWD_PALETTE["contrast"], linestyle="--", linewidth=1.2, zorder=4)
-    ax1.axvline(150.0, color=SWD_PALETTE["contrast"], linestyle="--", linewidth=1.2, zorder=4)
-    ax1.text(40.2, y_top_a * 0.94, "Cota inf. IQR\n(38 min)", fontsize=8.5, color=SWD_PALETTE["contrast"], fontweight="bold", va="top", zorder=6)
-    ax1.text(147.8, y_top_a * 0.94, "Cota sup. IQR\n(150 min)", fontsize=8.5, color=SWD_PALETTE["contrast"], fontweight="bold", ha="right", va="top", zorder=6)
+    ax1.axvline(iqr_lo, color=SWD_PALETTE["contrast"], linestyle="--", linewidth=1.2, zorder=4)
+    ax1.axvline(iqr_hi, color=SWD_PALETTE["contrast"], linestyle="--", linewidth=1.2, zorder=4)
+    ax1.text(iqr_lo + 2.2, y_top_a * 0.94, f"Cota inf. IQR\n({fmt_dec_es(iqr_lo, 0)} min)", fontsize=8.5, color=SWD_PALETTE["contrast"], fontweight="bold", va="top", zorder=6)
+    ax1.text(iqr_hi - 2.2, y_top_a * 0.94, f"Cota sup. IQR\n({fmt_dec_es(iqr_hi, 0)} min)", fontsize=8.5, color=SWD_PALETTE["contrast"], fontweight="bold", ha="right", va="top", zorder=6)
     ax1.text(
         103.0, y_top_a * 0.96,
         "Franja narrativa principal\n(80–130 min)",
         fontsize=9.2, fontweight="bold", color=SWD_PALETTE["accent"], ha="center", va="top", zorder=6,
     )
 
-    n_iqr = rt_diag.get("iqr_outliers_count", 2226)
-    pct_iqr = rt_diag.get("iqr_outliers_pct", 6.25)
+    n_iqr = rt_diag.get("iqr_outliers_count", 1618)
+    pct_iqr = rt_diag.get("iqr_outliers_pct", 6.85)
     ax1.set_title("A. Metraje depurado en Train (sin errores <20m o >300m)", loc="left", fontsize=10.8, fontweight="bold", color=SWD_PALETTE["title"], pad=10)
     style_swd_axes(ax1, xlabel="Duración acotada por obra (minutos)", ylabel="Obras en Train", grid_axis="y")
-    ax1.set_yticks([0, 1000, 2000, 3000, 4000])
-    ax1.set_yticklabels(["0", "1.000", "2.000", "3.000", "4.000"])
+    yt_a = [0, 1000, 2000, 3000] if y_top_a <= 3450 else [0, 1000, 2000, 3000, 4000]
+    ax1.set_yticks(yt_a)
+    ax1.set_yticklabels([fmt_int_es(v) for v in yt_a])
 
     # Panel B: Cobertura ex-ante de talento en Train (rescate de directores debutantes vía guionistas canónicos)
-    n_train = int(metrics.get("stratified_split", {}).get("train_70_pct_rows", 37375))
-    n_dir_exp = 21415
-    n_rescued_wri = 4044
+    import re as _re
+    n_train = int(metrics.get("stratified_split", {}).get("train_70_pct_rows", 25273))
+    cs_diag = next((d for d in diag_list if "dir_prior_succ_rate" in str(d.get("variable", ""))), {})
+    n_dir_exp = int(cs_diag.get("train_non_null", int(n_train * 0.57)))
+    m_resc = _re.search(r";\s*([\d,\.]+)\s+rescatados", str(cs_diag.get("outlier_nature", "")))
+    n_rescued_wri = int(m_resc.group(1).replace(",", "").replace(".", "")) if m_resc else int(n_train * 0.11)
     n_pure_debut = max(0, n_train - n_dir_exp - n_rescued_wri)
+    n_real_bud_tr = int(metrics.get("empirical_budgets_dataset", {}).get("train_70pct_real_budgets_matched", 2419))
 
     cats_b = [
         "Equipo 100% debutante\n(respaldo Semántica SVD)",
@@ -139,9 +147,9 @@ def render_figure_4_outliers_and_coldstart(metrics: dict, clean_train_runtimes: 
 
     add_swd_header_and_footer(
         fig,
-        action_title="Depurar errores de metraje y sumar guionistas canónicos mejora el PR-AUC base y rescata 4.044 debutantes",
-        subtitle=f"Diagnóstico calculado exclusivamente sobre Train (70%, N = {fmt_int_es(n_train)} obras, 2015–2023) sin fuga hacia Validation ni Test",
-        footnote="Fuente: Pipeline ML v13.0 (ColumnTransformer ajustado sólo en Train + IDs canónicos nconst de title.crew) | Cero lectura de caché TMDB.",
+        action_title=f"Depurar metraje, integrar presupuestos reales y sumar guionistas rescata {fmt_int_es(n_rescued_wri)} debutantes",
+        subtitle=f"Diagnóstico exclusivo sobre Train Internacional sin EE. UU. (70%, N = {fmt_int_es(n_train)} obras, {fmt_int_es(n_real_bud_tr)} con presupuesto real verificado)",
+        footnote="Fuente: Pipeline ML v14.0 (100% Internacional sin EE. UU. + empirical_movie_budgets.parquet CPI-2024 + IDs canónicos nconst).",
     )
 
     out_p = FIGURES_DIR / "4_analisis_y_tratamiento_outliers_train.png"
@@ -240,11 +248,13 @@ def render_figure_5_model_comparison_bars(metrics: dict) -> Path:
         ax.set_title(panel_title, loc="left", fontsize=10.8, fontweight="bold", color=SWD_PALETTE["title"], pad=10)
         style_swd_axes(ax, show_left=True, show_bottom=False, grid_axis=None)
 
+    n_val_5 = int(split.get("validation_15_pct_rows", 5416))
+    n_tr_5 = int(split.get("train_70_pct_rows", 25273))
     add_swd_header_and_footer(
         fig,
-        action_title="Gradient Boosting lidera la precisión de inversión (PR-AUC) en ambos objetivos con mínima varianza 5-Fold",
-        subtitle="Comparación de 5 familias algorítmicas Country-Blind en Validation (15%, N = 8.009) y validación cruzada 5-Fold en Train (N = 37.375)",
-        footnote="Fuente: Pipeline ML v13.0 (recalibrado con IsotonicRegression Out-of-Fold + pesos IPSW × Capital) | Azul: Campeón seleccionado.",
+        action_title="Gradient Boosting lidera la precisión de inversión internacional (PR-AUC) con mínima varianza 5-Fold",
+        subtitle=f"Comparación de 5 familias Country-Blind sin EE. UU. en Validation (15%, N = {fmt_int_es(n_val_5)}) y 5-Fold CV en Train (N = {fmt_int_es(n_tr_5)})",
+        footnote="Fuente: Pipeline ML v14.0 (100% Internacional + Presupuestos Reales CPI-2024 + Isotonic OOF + IPSW) | Azul: Campeón seleccionado.",
     )
 
     out_p = FIGURES_DIR / "5_comparacion_modelos_barras_metricas.png"
@@ -368,11 +378,16 @@ def render_figure_6_validation_pr_and_roc_curves(metrics: dict) -> Path:
         style_swd_axes(ax_pr, xlabel="Recall (% de positivos reales detectados)", ylabel="Precisión (% de aciertos)", grid_axis="y")
         style_swd_axes(ax_roc, xlabel="Tasa de falsos positivos (% FPR)", ylabel="Sensibilidad (% TPR)", grid_axis="y")
 
+    n_val_6 = int(split.get("validation_15_pct_rows", 5416))
+    c1_n = champs["model_1_success"]["selected_algorithm"].split(". ")[1].split(" (")[0]
+    c2_n = champs["model_2_internationalization"]["selected_algorithm"].split(". ")[1].split(" (")[0]
+    c1_pr_v = val_comp["model_1_success"][champs["model_1_success"]["selected_algorithm"]]["pr_auc"]
+    c2_pr_v = val_comp["model_2_internationalization"][champs["model_2_internationalization"]["selected_algorithm"]]["pr_auc"]
     add_swd_header_and_footer(
         fig,
-        action_title="XGBoost triplica la precisión de éxito frente al azar (0,552) y LightGBM alcanza 0,818 en exportación",
-        subtitle="Curvas Precision-Recall (izq., métrica decisiva bajo desbalance) y ROC (der.) evaluadas sobre Validation (15%, N = 8.009)",
-        footnote="Fuente: Pipeline ML v13.0 Country-Blind (sin ID de país ni startYear crudo) | Evaluación previa al conjunto reservado Test.",
+        action_title=f"En obras internacionales, {c1_n} lidera éxito (PR-AUC {fmt_dec_es(c1_pr_v, 3)}) y {c2_n} alcanza {fmt_dec_es(c2_pr_v, 3)} en exportación",
+        subtitle=f"Curvas Precision-Recall (izq., métrica decisiva bajo desbalance) y ROC (der.) sobre Validation sin EE. UU. (15%, N = {fmt_int_es(n_val_6)})",
+        footnote="Fuente: Pipeline ML v14.0 Internacional Country-Blind + Presupuestos Empíricos Reales CPI-2024 | Evaluación previa a Test.",
         title_y=0.965, subtitle_y=0.928,
     )
 
@@ -477,8 +492,10 @@ def render_figure_7_test_confusion_and_calibration(metrics: dict) -> Path:
 
     pr1_t = m1["test_final_metrics"]["pr_auc"]
     pr2_t = m2["test_final_metrics"]["pr_auc"]
-    ax_pr.text(0.97, 0.94, f"M2 Exportación (LightGBM): PR-AUC {fmt_dec_es(pr2_t, 3)}", transform=ax_pr.transAxes, ha="right", va="top", fontsize=9.3, fontweight="bold", color=SWD_PALETTE["contrast"])
-    ax_pr.text(0.04, 0.44, f"M1 Éxito (XGBoost): PR-AUC {fmt_dec_es(pr1_t, 3)}", transform=ax_pr.transAxes, ha="left", va="top", fontsize=9.3, fontweight="bold", color=SWD_PALETTE["accent"])
+    c1_short_7 = m1["selected_algorithm"].split(". ")[1].split(" (")[0]
+    c2_short_7 = m2["selected_algorithm"].split(". ")[1].split(" (")[0]
+    ax_pr.text(0.97, 0.94, f"M2 Exportación ({c2_short_7}): PR-AUC {fmt_dec_es(pr2_t, 3)}", transform=ax_pr.transAxes, ha="right", va="top", fontsize=9.3, fontweight="bold", color=SWD_PALETTE["contrast"])
+    ax_pr.text(0.04, 0.44, f"M1 Éxito ({c1_short_7}): PR-AUC {fmt_dec_es(pr1_t, 3)}", transform=ax_pr.transAxes, ha="left", va="top", fontsize=9.3, fontweight="bold", color=SWD_PALETTE["accent"])
 
     ax_pr.set_xlim(0, 100)
     ax_pr.set_ylim(0, 103)
@@ -489,12 +506,12 @@ def render_figure_7_test_confusion_and_calibration(metrics: dict) -> Path:
     ax_pr.set_title("D. Curvas Precision-Recall definitivas en Test (15%)", loc="left", fontsize=10.8, fontweight="bold", color=SWD_PALETTE["title"], pad=8)
     style_swd_axes(ax_pr, xlabel="Recall en Test (% positivos capturados)", ylabel="Precisión en Test (% aciertos)", grid_axis="y")
 
-    n_test = int(split.get("test_15_pct_rows", 8009))
+    n_test = int(split.get("test_15_pct_rows", 5416))
     add_swd_header_and_footer(
         fig,
-        action_title="En datos nunca vistos (Test 15%), los campeones mantienen calibración fiel y reducen un 27% los falsos positivos",
-        subtitle=f"Evaluación única sobre el conjunto reservado Test (N = {fmt_int_es(n_test)} obras, 2015–2023) con umbrales congelados en Validation",
-        footnote="Fuente: Pipeline ML v13.0 | Calibración IsotonicRegression Out-of-Fold: las probabilidades siguen la diagonal ideal 1:1.",
+        action_title="En producciones internacionales nunca vistas (Test 15%), los campeones mantienen alta precisión y calibración fiel",
+        subtitle=f"Evaluación única sobre el conjunto reservado Test sin EE. UU. (N = {fmt_int_es(n_test)} obras, 2015–2023) con umbrales congelados en Validation",
+        footnote="Fuente: Pipeline ML v14.0 (Presupuestos Reales CPI-2024 + IsotonicRegression Out-of-Fold: probabilidades alineadas a la diagonal 1:1).",
         title_y=0.965, subtitle_y=0.928,
     )
 
@@ -568,9 +585,9 @@ def render_figure_8_country_investment_contrast(metrics: dict) -> Path:
     sub_rest = df_open[~is_focus_b]
     sub_foc = df_open[is_focus_b]
 
-    max_xy = 32.5
+    max_xy = 33.0
     ax2.plot([0, max_xy], [0, max_xy], color=SWD_PALETTE["context_mid"], linestyle="--", linewidth=1.2, zorder=1)
-    ax2.text(27.0, 29.3, "Paridad 1:1", fontsize=8.6, color=SWD_PALETTE["context_dark"], ha="right")
+    ax2.text(32.1, 27.2, "Paridad 1:1", fontsize=8.6, color=SWD_PALETTE["context_dark"], ha="right")
 
     ax2.scatter(
         sub_rest["pred_exito_intl_conjunto_pct"], sub_rest["real_test_exito_intl_conjunto_pct"],
@@ -582,12 +599,12 @@ def render_figure_8_country_investment_contrast(metrics: dict) -> Path:
     )
 
     label_nudges = {
-        "AR": (-1.2, 2.7, "center"),
-        "TR": (-1.1, -2.5, "right"),
-        "KR": (0.2, 2.5, "center"),
-        "IN": (0.8, -1.8, "left"),
-        "JP": (1.4, -1.5, "left"),
-        "PH": (1.4, -0.6, "left"),
+        "AR": (-1.6, 3.0, "center"),
+        "TR": (-2.0, 2.0, "right"),
+        "KR": (-0.6, 1.8, "right"),
+        "IN": (0.8, -2.0, "left"),
+        "JP": (1.6, -1.7, "left"),
+        "PH": (-1.6, 1.4, "right"),
     }
     for code_lbl, (dx, dy, ha_lbl) in label_nudges.items():
         m_row = df_open[df_open["codigo_pais"] == code_lbl]
@@ -618,11 +635,12 @@ def render_figure_8_country_investment_contrast(metrics: dict) -> Path:
     ax2.set_title(f"B. Coherencia global en Test (Spearman ρ = {fmt_dec_es(rho, 3)})", loc="left", fontsize=10.8, fontweight="bold", color=SWD_PALETTE["title"], pad=22)
     style_swd_axes(ax2, xlabel="Tasa media predicha ex-ante por país (%)", ylabel="Tasa real observada en Test (%)", grid_axis="both")
 
+    n_test_8 = int(metrics.get("stratified_split", {}).get("test_15_pct_rows", 5416))
     add_swd_header_and_footer(
         fig,
         action_title=f"El motor Country-Blind anticipa los mercados ganadores reales fuera de muestra (Spearman ρ = {fmt_dec_es(rho, 2)})",
-        subtitle="Contraste entre predicciones ex-ante (sin ID de país en X) y éxitos reales observados en Test reservado (15%, N = 8.009)",
-        footnote="Fuente: Motor 3 v13.0 (Empirical Bayes m0 = 45 + 90% Lower Confidence Bound + Curva suave de Hill sin truncamiento en 98,5).",
+        subtitle=f"Contraste entre predicciones ex-ante internacionales (sin EE. UU.) y éxitos reales en Test reservado (15%, N = {fmt_int_es(n_test_8)})",
+        footnote="Fuente: Motor 3 v14.0 (Presupuestos Reales CPI-2024 + Empirical Bayes m0 = 18 + 90% LCB + Curva suave de Hill).",
     )
 
     out_p = FIGURES_DIR / "8_contraste_inversion_paises_test_vs_realidad.png"
@@ -752,14 +770,19 @@ def render_figure_9_recommender_pr_curve(metrics: dict) -> Path:
         ("Baseline_Popularidad", SWD_PALETTE["context_mid"], "-.", 1.9, "Popularidad Global"),
         ("Solo_Contenido_y_Grafo", SWD_PALETTE["context_dark"], "--", 1.9, "Contenido + Grafo 2-Hop"),
     ]
-    label_y_offsets = {"Baseline_Solo_Generos": -0.02, "Baseline_Popularidad": 0.04, "Solo_Contenido_y_Grafo": -0.04}
+    label_cfg = {
+        "Baseline_Solo_Generos": (0.45, -0.02, "left"),
+        "Baseline_Popularidad": (-0.25, 0.10, "right"),
+        "Solo_Contenido_y_Grafo": (0.45, -0.01, "left"),
+    }
     for m_k, col_b, ls_b, lw_b, lbl_b in baselines_cfg:
         rc, pc = curves[m_k]["rec"], curves[m_k]["prec"]
         ax.plot(rc, pc, color=col_b, linestyle=ls_b, linewidth=lw_b, zorder=2)
+        dx_b, dy_b, ha_b = label_cfg[m_k]
         ax.text(
-            rc[-1] + 0.45, pc[-1] + label_y_offsets[m_k],
+            rc[-1] + dx_b, pc[-1] + dy_b,
             f"{lbl_b} ({fmt_dec_es(rc[-1], 1, '%')} @K=100)",
-            ha="left", va="center", fontsize=8.9, color=SWD_PALETTE["context_dark"],
+            ha=ha_b, va="center", fontsize=8.8, color=SWD_PALETTE["context_dark"],
         )
 
     # Protagonista en primer plano: Híbrido v13 (CF 100% + LambdaMART + Recency Decay)
@@ -772,40 +795,48 @@ def render_figure_9_recommender_pr_curve(metrics: dict) -> Path:
     # Etiqueta directa al final de la línea protagonista
     ax.text(
         rc_h[-1] + 0.45, pc_h[-1],
-        f"Híbrido v13 LambdaMART\n({fmt_dec_es(rc_h[-1], 1, '%')} recuperado @K=100)",
+        f"Híbrido v14 LambdaMART\n({fmt_dec_es(rc_h[-1], 1, '%')} recuperado @K=100)",
         ha="left", va="center", fontsize=9.8, fontweight="bold", color=SWD_PALETTE["accent"],
     )
 
+    rc_pop_10 = max(0.25, float(curves["Baseline_Popularidad"]["rec"][idx_k10]))
+    rc_gen_10 = max(0.25, float(curves["Baseline_Solo_Generos"]["rec"][idx_k10]))
+    lift_pop = float(rc_h[idx_k10]) / rc_pop_10
+    lift_gen = float(rc_h[idx_k10]) / rc_gen_10
+
     # Anotación ejecutiva sobre el punto operativo K = 10 (primera fila visible en pantalla)
     ax.annotate(
-        f"Punto operativo Top-10 (K = 10):\nRecall@10 = {fmt_dec_es(rc_h[idx_k10], 2, '%')} (11,5x vs. Géneros | 2,1x vs. Popularidad)",
+        f"Punto operativo Top-10 (K = 10):\nRecall@10 = {fmt_dec_es(rc_h[idx_k10], 2, '%')} ({fmt_dec_es(lift_pop, 1, 'x')} vs. Popularidad | {fmt_dec_es(lift_gen, 1, 'x')} vs. Géneros)",
         xy=(rc_h[idx_k10], pc_h[idx_k10]),
-        xytext=(rc_h[idx_k10] + 3.2, pc_h[idx_k10] + 0.34),
+        xytext=(rc_h[idx_k10] + 3.2, min(1.38, pc_h[idx_k10] + 0.34)),
         ha="left", va="center", fontsize=9.4, fontweight="bold", color=SWD_PALETTE["accent"],
         bbox=dict(boxstyle="round,pad=0.45", facecolor=SWD_PALETTE["accent_soft"], edgecolor="none", alpha=0.65),
         arrowprops=dict(arrowstyle="->", color=SWD_PALETTE["accent"], lw=1.4, connectionstyle="arc3,rad=-0.15"),
         zorder=7,
     )
 
-    ax.set_xlim(-0.5, 28.0)
-    ax.set_ylim(0.0, 1.62)
-    ax.set_xticks([0, 5, 10, 15, 20, 25])
-    ax.set_xticklabels(["0%", "5%", "10%", "15%", "20%", "25%"])
-    ax.set_yticks([0.0, 0.4, 0.8, 1.2, 1.6])
-    ax.set_yticklabels(["0%", "0,4%", "0,8%", "1,2%", "1,6%"])
+    x_top_9 = max(28.0, float(rc_h[-1]) + 3.5)
+    y_top_9 = max(2.02, float(max(pc_h.max(), curves["Solo_Contenido_y_Grafo"]["prec"].max())) * 1.12)
+    ax.set_xlim(-0.5, x_top_9)
+    ax.set_ylim(0.0, y_top_9)
+    ax.set_xticks([0, 5, 10, 15, 20, 25, 30] if x_top_9 > 29 else [0, 5, 10, 15, 20, 25])
+    ax.set_xticklabels([f"{t}%" for t in ([0, 5, 10, 15, 20, 25, 30] if x_top_9 > 29 else [0, 5, 10, 15, 20, 25])])
+    yt_9 = [0.0, 0.5, 1.0, 1.5, 2.0] if y_top_9 <= 2.25 else [0.0, 0.5, 1.0, 1.5, 2.0, 2.5]
+    ax.set_yticks(yt_9)
+    ax.set_yticklabels(["0%" if v == 0 else fmt_dec_es(v, 1, "%") for v in yt_9])
 
     style_swd_axes(
         ax,
-        xlabel="Recall@K (% de películas favoritas futuras reales recuperadas)",
+        xlabel="Recall@K (% de películas internacionales favoritas reales recuperadas)",
         ylabel="Precisión@K (% aciertos en Top-K)",
         grid_axis="y",
     )
 
     add_swd_header_and_footer(
         fig,
-        action_title="El re-ranker LambdaMART recupera 11,5 veces más favoritos reales en el Top-10 que un filtro por géneros",
-        subtitle="Curva Precision@K vs. Recall@K (K = 1..100) bajo protocolo Leave-One-Out temporal sin fuga en MovieLens",
-        footnote=f"Fuente: GroupLens MovieLens cruzado con catálogo IMDb | N = {len(valid_sessions)} usuarios humanos reales evaluados sobre {fmt_int_es(len(df_eval))} películas.",
+        action_title=f"En cine internacional (sin EE. UU.), LambdaMART multiplica por {fmt_dec_es(lift_pop, 1, 'x')} el acierto Top-10 frente a Popularidad",
+        subtitle="Curva Precision@K vs. Recall@K (K = 1..100) bajo protocolo Leave-One-Out temporal 100% internacional en MovieLens",
+        footnote=f"Fuente: GroupLens MovieLens Internacional (excl. US) | N = {len(valid_sessions)} usuarios humanos reales sobre {fmt_int_es(len(df_eval))} películas no-US.",
     )
 
     out_p = FIGURES_DIR / "9_curva_pr_auc_recomendador_usuarios.png"

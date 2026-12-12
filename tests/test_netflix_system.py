@@ -113,9 +113,20 @@ class TestNetflixSystem(unittest.TestCase):
         self.assertIsNotNone(rec.cf_projected_matrix, "La proyección CF Cold-Start debe cubrir el 100% de películas y series")
         self.assertEqual(rec.cf_projected_matrix.shape, (len(rec.df), 64))
         self.assertIsNotNone(rec.ltr_ranker, "El re-ranker supervisado LightGBM LambdaMART debe estar activo")
+        self.assertEqual(
+            int((rec.df["domestic_region"] == "US").sum()),
+            0,
+            "El recomendador debe considerar únicamente producciones internacionales (0 títulos de EE. UU.)",
+        )
         self.assertEqual(rec.cf_matrix.shape[1], 64)
-        self.assertGreater(int(rec.has_cf_mask.sum()), 7500)
+        self.assertGreater(int(rec.has_cf_mask.sum()), 4000)
         self.assertIn("ricardo darín", rec.actor_to_row_indices)
+
+        home_cat = server.get_initial_catalog()
+        self.assertNotEqual(home_cat.get("hero", {}).get("domestic_region"), "US")
+        for car in home_cat.get("carousels", []):
+            for item in car.get("items", []):
+                self.assertNotEqual(item.get("domestic_region"), "US")
 
         metrics = json.loads((REPORTS_DIR / "recommender_metrics.json").read_text(encoding="utf-8"))
         self.assertIn("MovieLens", metrics.get("protocol", ""))
@@ -124,11 +135,11 @@ class TestNetflixSystem(unittest.TestCase):
         pop = metrics["models"]["Baseline_Popularidad"]
         gen = metrics["models"]["Baseline_Solo_Generos"]
 
-        self.assertGreaterEqual(hyb["recall_at_k"], 5.25)
+        self.assertGreaterEqual(hyb["recall_at_k"], 5.50)
         self.assertGreater(hyb["recall_at_k"], cg["recall_at_k"])
         self.assertGreater(hyb["ndcg_at_k"], cg["ndcg_at_k"])
-        self.assertGreater(hyb["recall_at_k"], pop["recall_at_k"] * 1.8)
-        self.assertGreater(hyb["recall_at_k"], gen["recall_at_k"] * 9.0)
+        self.assertGreater(hyb["recall_at_k"], pop["recall_at_k"] * 2.5)
+        self.assertGreater(hyb["recall_at_k"], gen["recall_at_k"] * 2.5)
 
     def test_05_geopolitical_restrictions_cost_parity_and_portfolio(self):
         """Verifica que China (CN) sea Mercado Restringido excluido de CAPEX y mercados maduros no figuren como Low-Cost."""
@@ -146,13 +157,15 @@ class TestNetflixSystem(unittest.TestCase):
         self.assertTrue(alloc_codes.isdisjoint({"CN", "RU", "IR", "KP", "BY"}))
 
     def test_06_unified_search_fuzzy_typos_and_sql_injection_safety(self):
-        """Verifica autocompletado por prefijo ('Arg'), tolerancia a errores ('stranger tings') y blindaje SQL."""
+        """Verifica autocompletado por prefijo ('Arg'), tolerancia a errores ('money hest') sin EE. UU. y blindaje SQL."""
         ac_res = server.autocomplete_catalog(q="Arg")
         self.assertEqual(ac_res["suggestions"][0]["type"], "country")
 
-        fuzzy_res = server.search_catalog(q="stranger tings", session_id="test_suite")
+        fuzzy_res = server.search_catalog(q="money hest", session_id="test_suite")
         self.assertIsNotNone(fuzzy_res.get("did_you_mean"))
         self.assertGreater(len(fuzzy_res.get("direct_matches", [])), 0)
+        for item in fuzzy_res.get("direct_matches", []):
+            self.assertNotEqual(item.get("domestic_region"), "US")
 
         sqli_payload = "Argentina' OR '1'='1'; DROP TABLE user_profiles; --"
         self.assertIsInstance(server.search_catalog(q=sqli_payload, session_id="test_suite"), dict)
@@ -227,7 +240,11 @@ class TestNetflixSystem(unittest.TestCase):
         self.assertGreater(ablation["with_outlier_treatment"]["pr_auc"], ablation["without_outlier_treatment"]["pr_auc"])
         self.assertLess(ablation["with_outlier_treatment"]["log_loss"], ablation["without_outlier_treatment"]["log_loss"])
 
-        # 3. Verificar garantías v13.0: Country-Blind, cero fuga caché TMDB, sin startYear crudo, IPSW y nconst/writers
+        # 3. Verificar garantías v14.0: Sin EE. UU., Dataset Empírico de Presupuestos Reales, Country-Blind, IPSW y nconst/writers
+        self.assertTrue(ml.get("us_excluded_strictly"), "El pipeline ML debe excluir estrictamente obras de EE. UU.")
+        emp_bud_info = ml.get("empirical_budgets_dataset", {})
+        self.assertTrue((BASE_DIR / emp_bud_info.get("parquet_file", "output/parquet/empirical_movie_budgets.parquet")).exists())
+        self.assertGreater(emp_bud_info.get("non_us_2015_2023_real_budgets_matched", 0), 3000)
         self.assertTrue(ml.get("country_anonymized_in_features"))
         self.assertTrue(ml.get("no_tmdb_cache_coverage_leakage"))
         self.assertTrue(ml.get("raw_start_year_removed_from_features"))

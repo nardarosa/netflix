@@ -36,7 +36,7 @@ def main():
     print("\nModo Interactivo activado. Escribe 'salir' para terminar.")
     while True:
         try:
-            query = input("\nIngresa el nombre de una película o serie (ej: 'Dark', 'Parasite', 'Breaking Bad'): ").strip()
+            query = input("\nIngresa el nombre de una película o serie internacional (ej: 'Dark', 'Parasite', 'Money Heist'): ").strip()
             if not query or query.lower() in ["salir", "exit", "quit"]:
                 print("¡Hasta luego!")
                 break

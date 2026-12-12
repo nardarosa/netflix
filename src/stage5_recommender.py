@@ -176,7 +176,6 @@ class CrossBorderRecommender:
             ranker = LGBMRanker(
                 objective="lambdarank",
                 metric="ndcg",
-                eval_at=[10],
                 n_estimators=85,
                 learning_rate=0.045,
                 num_leaves=15,
@@ -296,8 +295,8 @@ class CrossBorderRecommender:
         has_cf = cf_p.exists()
         tmdb_cache_path = DATA_DIR / "tmdb_titles_cache.json"
 
-        sig = f"v13_{self.path.stat().st_mtime_ns}_{cast_p.stat().st_mtime_ns if has_cast else 0}_{cf_p.stat().st_mtime_ns if has_cf else 0}_{self.min_votes}"
-        cache_file = CACHE_DIR / f"recommender_v13_{self.min_votes}.pkl"
+        sig = f"v14_intl_{self.path.stat().st_mtime_ns}_{cast_p.stat().st_mtime_ns if has_cast else 0}_{cf_p.stat().st_mtime_ns if has_cf else 0}_{self.min_votes}"
+        cache_file = CACHE_DIR / f"recommender_v14_intl_{self.min_votes}.pkl"
 
         if use_disk_cache and cache_file.exists():
             try:
@@ -320,7 +319,7 @@ class CrossBorderRecommender:
                     self.ltr_ranker = cached.get("ltr_ranker")
                     self.tfidf_matrix = self.meta_tfidf
                     self.vectorizer = self.meta_vectorizer
-                    print(f"[Etapa 5] Motor Híbrido v13 (CF Proyectado 100% + LambdaMART + Dual TF-IDF + Grafo O(1)) cargado desde caché ({len(self.df):,} títulos).")
+                    print(f"[Etapa 5] Motor Híbrido v14 Internacional (Sin EE. UU. • CF Proyectado 100% + LambdaMART + Dual TF-IDF + Grafo O(1)) cargado desde caché ({len(self.df):,} títulos).")
                     return
             except Exception:
                 pass
@@ -338,7 +337,7 @@ class CrossBorderRecommender:
             FROM '{self.path.as_posix()}' m
             LEFT JOIN '{cast_p.as_posix()}' c ON m.tconst = c.tconst
             WHERE m.numVotes >= {self.min_votes}
-              AND m.domestic_region NOT IN ('UNKNOWN', 'XWW', 'XWG')
+              AND m.domestic_region NOT IN ('US', 'UNKNOWN', 'XWW', 'XWG')
             """
         else:
             query = f"""
@@ -349,7 +348,7 @@ class CrossBorderRecommender:
                 '' AS actors_str, '' AS directors_str
             FROM '{self.path.as_posix()}'
             WHERE numVotes >= {self.min_votes}
-              AND domestic_region NOT IN ('UNKNOWN', 'XWW', 'XWG')
+              AND domestic_region NOT IN ('US', 'UNKNOWN', 'XWW', 'XWG')
             """
         self.df = con.execute(query).df().reset_index(drop=True)
         con.close()

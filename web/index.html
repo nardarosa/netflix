@@ -426,11 +426,11 @@
       <div class="map-card-header" style="align-items: flex-start;">
         <div>
           <span class="decision-badge" style="background:rgba(229,9,20,0.2); border:1px solid #e50914; color:#ff8080; margin-bottom:6px;">
-            PIPELINE ML v13.0 • 5-FOLD CV + NCONST/WRITERS + IPSW + ZERO TMDB LEAKAGE + EB-LCB + ISOTONIC TREESHAP
+            PIPELINE ML v14.0 • 100% INTERNACIONAL (SIN EE. UU.) + PRESUPUESTOS REALES (27.9k) + 5-FOLD CV + IPSW + EB-LCB
           </span>
-          <h3 style="font-size: 20px; font-weight: 800;">🧠 Arquitectura Dual de Machine Learning v13.0 (K-Folds, Guionistas nconst, IPSW &amp; TreeSHAP)</h3>
+          <h3 style="font-size: 20px; font-weight: 800;">🧠 Arquitectura Dual de Machine Learning v14.0 (100% Internacional + Presupuestos Empíricos Reales)</h3>
           <p style="font-size: 12.5px; color: #999; max-width: 940px; margin-top: 4px;">
-            Evalúa proyectos <strong>Country-Blind</strong> sin fuga de caché TMDB ni <code>startYear</code> crudo: indexa directores, <strong>guionistas (<code>writers</code>)</strong> y elenco por <code>nconst</code>, corrige sesgo de supervivencia con <strong>IPSW</strong>, recalibra con <strong>Isotonic OOF + Stacking</strong>, rankea países con <strong>Empirical Bayes + 90% LCB</strong> (sin tope artificial 98.5) y explica cada predicción con <strong>TreeSHAP C++ nativo</strong> del campeón exacto.
+            Entrenado exclusivamente sobre producciones internacionales (sin EE. UU.) integrando el dataset consolidado de <strong>presupuestos reales verificados</strong> (<code>TMDB-IMDb + Wikidata SPARQL + TMDB API</code> deflactados a USD 2024 vía CPI-U), IDs canónicos <code>nconst</code> de directores y guionistas, corrección de supervivencia <strong>IPSW</strong>, recalibración <strong>Isotonic OOF + Stacking</strong> y <strong>TreeSHAP C++ nativo</strong>.
           </p>
         </div>
       </div>
@@ -612,9 +612,9 @@
           </div>
 
           <div style="background:#121212; border:1px solid #262626; border-radius:6px; padding:16px;">
-            <h4 style="font-size:15px; font-weight:800; margin-bottom:4px;">🤝 Recomendador Híbrido v13 (CF 100% + LambdaMART + Recency Decay)</h4>
+            <h4 style="font-size:15px; font-weight:800; margin-bottom:4px;">🤝 Recomendador Híbrido v14 Internacional (Sin EE. UU. • CF 100% + LambdaMART)</h4>
             <p style="font-size:11.5px; color:#999; margin-bottom:10px;">
-              Proyección Colaborativa al 100% del catálogo (películas + series) + Re-Ranker supervisado LightGBM LambdaMART + Decaimiento Exponencial:
+              Catálogo 100% internacional (42.280 películas y series fuera de EE. UU.) con Proyección Colaborativa + LightGBM LambdaMART + Decaimiento Exponencial:
             </p>
             <div id="ml-recommender-summary-cards" style="margin-bottom:10px;"></div>
             <div id="ml-plotly-rec-pr" style="height:235px;"></div>

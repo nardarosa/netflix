@@ -250,26 +250,29 @@ def build_movielens_collaborative_filtering():
     links_df["tconst"] = "tt" + links_df["imdbId"].str.zfill(7)
 
     con = duckdb.connect()
-    master_tconsts = set(con.execute(f"SELECT tconst FROM '{PARQUET_FILES['master'].as_posix()}'").df()["tconst"].tolist())
+    master_tconsts = set(con.execute(f"""
+        SELECT tconst FROM '{PARQUET_FILES['master'].as_posix()}'
+        WHERE domestic_region NOT IN ('US', 'UNKNOWN', 'XWW', 'XWG')
+    """).df()["tconst"].tolist())
     con.close()
 
     links_valid = links_df[links_df["tconst"].isin(master_tconsts)][["movieId", "tconst"]].drop_duplicates("tconst")
     ratings_df = pd.read_csv(ratings_p)
     merged = pd.merge(ratings_df, links_valid, on="movieId", how="inner")
 
-    # Reservar sesiones reales de evaluación Leave-One-Out (último éxito calificado >= 4.5 por cada usuario humano)
+    # Reservar sesiones reales de evaluación Leave-One-Out 100% INTERNACIONALES (excluyendo EE. UU.)
     # ¡IMPORTANTE ANTI-LEAKAGE!: Las interacciones target ocultas (Leave-One-Out) SE EXCLUYEN de la matriz de entrenamiento SVD!
     merged = merged.sort_values(by=["userId", "timestamp"], ascending=[True, True])
     high_liked = merged[merged["rating"] >= 4.0]
-    user_counts = high_liked.groupby("userId")["tconst"].count()
-    eligible_users = set(user_counts[user_counts >= 6].index.tolist())
+    user_counts = high_liked.groupby("userId")["tconst"].nunique()
+    eligible_users = set(user_counts[user_counts >= 4].index.tolist())
 
     eval_rows = []
     held_out_pairs = set()
     for uid in sorted(eligible_users):
         u_sub = high_liked[high_liked["userId"] == uid]
         t_list = list(dict.fromkeys(u_sub["tconst"].tolist()))
-        if len(t_list) >= 5:
+        if len(t_list) >= 4:
             target_tc = t_list[-1]
             hist_tcs = t_list[-6:-1]
             held_out_pairs.add((int(uid), target_tc))

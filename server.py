@@ -143,7 +143,7 @@ TOP_ACTORS_SORTED = sorted(
     reverse=True
 )[:3500]
 FUZZY_ACTOR_MAP = {strip_accents(a): a for a in TOP_ACTORS_SORTED}
-FUZZY_COUNTRY_MAP = {strip_accents(cname): cname for cname in PAISES_ES.values()}
+FUZZY_COUNTRY_MAP = {strip_accents(cname): cname for code, cname in PAISES_ES.items() if code != "US"}
 
 
 class InteractionEvent(BaseModel):
@@ -284,12 +284,16 @@ def get_initial_catalog():
     SELECT tconst, primaryTitle, titleType, domestic_region, startYear, runtimeMinutes, genres, 
            bayesian_rating, num_regiones, numVotes, in_netflix_top10, netflix_horas_vistas
     FROM '{master_p.as_posix()}'
-    WHERE (in_netflix_top10 = 1 AND bayesian_rating >= 7.8 AND numVotes >= 90000)
+    WHERE domestic_region NOT IN ('US', 'UNKNOWN', 'XWW', 'XWG')
+      AND (in_netflix_top10 = 1 AND bayesian_rating >= 7.6 AND numVotes >= 45000)
     ORDER BY netflix_horas_vistas DESC, bayesian_rating DESC
     LIMIT 12;
     """
     hero_df = con.execute(hero_query).df()
-    hero_items = enrich_records_with_cast_and_country(hero_df.to_dict(orient="records"), deduplicate=True, limit=5)
+    hero_items = [
+        it for it in enrich_records_with_cast_and_country(hero_df.to_dict(orient="records"), deduplicate=True, limit=8)
+        if it.get("domestic_region") != "US"
+    ][:5]
     hero_title = hero_items[0] if hero_items else {}
 
     def fetch_carousel(where_clause: str, order_clause: str, limit: int = 15, allowed_countries: set | None = None) -> list:
@@ -297,12 +301,14 @@ def get_initial_catalog():
         SELECT tconst, primaryTitle, titleType, domestic_region, startYear, runtimeMinutes, genres, 
                bayesian_rating, num_regiones, numVotes, in_netflix_top10, netflix_horas_vistas
         FROM '{master_p.as_posix()}'
-        WHERE {where_clause}
+        WHERE domestic_region NOT IN ('US', 'UNKNOWN', 'XWW', 'XWG')
+          AND ({where_clause})
         ORDER BY {order_clause}
         LIMIT {limit * 4};
         """
         df = con.execute(q).df()
         items = enrich_records_with_cast_and_country(df.to_dict(orient="records"), deduplicate=True, limit=limit * 2)
+        items = [it for it in items if it.get("domestic_region") != "US"]
         if allowed_countries:
             items = [it for it in items if it.get("domestic_region") in allowed_countries]
         return items[:limit]
@@ -441,12 +447,16 @@ def get_mood_filtered_catalog(mood_key: str):
     SELECT tconst, primaryTitle, titleType, domestic_region, startYear, runtimeMinutes, genres, 
            bayesian_rating, num_regiones, numVotes, in_netflix_top10, netflix_horas_vistas
     FROM '{master_p.as_posix()}'
-    WHERE {cfg['where']}
+    WHERE domestic_region NOT IN ('US', 'UNKNOWN', 'XWW', 'XWG')
+      AND ({cfg['where']})
     ORDER BY {cfg['order']}
     LIMIT 50;
     """
     df = con.execute(q).df()
-    items = enrich_records_with_cast_and_country(df.to_dict(orient="records"), deduplicate=True, limit=16)
+    items = [
+        it for it in enrich_records_with_cast_and_country(df.to_dict(orient="records"), deduplicate=True, limit=24)
+        if it.get("domestic_region") != "US"
+    ][:16]
     return {
         "mood": mood_key,
         "title": cfg["title"],
@@ -608,10 +618,10 @@ def autocomplete_catalog(q: str = Query("", min_length=1)):
     q_norm = _strip_acc(q_clean)
     matched_codes = []
     exact_c = buscar_codigo_pais_por_nombre(q_clean)
-    if exact_c:
+    if exact_c and exact_c != "US":
         matched_codes.append(exact_c)
     for iso_code, cname in PAISES_ES.items():
-        if iso_code not in matched_codes and _strip_acc(cname).startswith(q_norm):
+        if iso_code != "US" and iso_code not in matched_codes and _strip_acc(cname).startswith(q_norm):
             matched_codes.append(iso_code)
 
     for c_code in matched_codes[:2]:
@@ -673,8 +683,10 @@ def search_catalog(q: str = Query(..., min_length=1), session_id: str = "default
     con = get_db_cursor()
     master_p = PARQUET_FILES["master"]
 
-    # 1. ¿El usuario está buscando un País?
+    # 1. ¿El usuario está buscando un País Internacional (excluyendo EE. UU.)?
     country_code = buscar_codigo_pais_por_nombre(query_str)
+    if country_code == "US":
+        country_code = None
     if country_code:
         country_full = formatear_pais(country_code)
         q_country = f"""
@@ -844,12 +856,14 @@ def get_infinite_scroll_carousels(page: int = Query(1, ge=1), session_id: str = 
         SELECT tconst, primaryTitle, titleType, domestic_region, startYear, runtimeMinutes, genres, 
                bayesian_rating, num_regiones, numVotes, in_netflix_top10, netflix_horas_vistas
         FROM '{master_p.as_posix()}'
-        WHERE {where_sql}
+        WHERE domestic_region NOT IN ('US', 'UNKNOWN', 'XWW', 'XWG')
+          AND ({where_sql})
         ORDER BY {order_sql}
         LIMIT {limit * 3} OFFSET {offset};
         """
         df = con.execute(q).df()
-        return enrich_records_with_cast_and_country(df.to_dict(orient="records"), deduplicate=True, limit=limit)
+        items = enrich_records_with_cast_and_country(df.to_dict(orient="records"), deduplicate=True, limit=limit * 2)
+        return [it for it in items if it.get("domestic_region") != "US"][:limit]
 
     cycle_offset = ((page - 1) // 5) * 10
 

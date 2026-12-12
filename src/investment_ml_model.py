@@ -50,7 +50,7 @@ from sklearn.ensemble import RandomForestClassifier
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.impute import SimpleImputer
 from sklearn.isotonic import IsotonicRegression
-from sklearn.linear_model import LogisticRegression
+from sklearn.linear_model import LogisticRegression, Ridge
 from sklearn.metrics import (
     average_precision_score,
     brier_score_loss,
@@ -136,40 +136,11 @@ def _title_franchise_stem(title_raw: str) -> str:
     return t[:18] if len(t) >= 11 else ""
 
 
-def _compute_uniform_hedonic_budget(c_code: str, title_type: str, genres_raw: str, cost_map: dict, anonymize_country: bool) -> float:
-    """
-    Estima el presupuesto ex-ante en USD constantes 2024 con cobertura 100% uniforme en todo el corpus
-    (sin leer presupuestos individuales de `tmdb_titles_cache.json` para impedir fuga por disponibilidad).
-    """
-    raw_c_cost = float(cost_map.get(c_code, 22.0 if c_code in ("US", "GB") else 4.2))
-    if anonymize_country:
-        base_c = 2.8 if raw_c_cost < 3.6 else (5.5 if raw_c_cost < 7.5 else (11.0 if raw_c_cost < 15.0 else 22.0))
-    else:
-        base_c = raw_c_cost
-
-    g_low = str(genres_raw or "").lower()
-    g_mult = 1.0
-    if any(k in g_low for k in ("action", "sci-fi", "adventure", "fantasy")):
-        g_mult *= 1.38
-    if "animation" in g_low:
-        g_mult *= 1.18
-    if "documentary" in g_low:
-        g_mult *= 0.58
-    elif "horror" in g_low:
-        g_mult *= 0.76
-
-    tt_mult = 1.15 if title_type in ("tvSeries", "tvMiniSeries") else 1.0
-    return round(base_c * g_mult * tt_mult, 2)
-
-
-# ==============================================================================
-# PRE-COMPUTACIÓN RÁPIDA DE ARCHIVO (<2015, DISJUNTA DE 2015-2023) CON NCONST
-# ==============================================================================
-
 def _build_pre2015_base_state(archive_records: list[tuple]) -> dict:
     """
-    Construye el estado histórico estrictamente anterior a 2015 (1980-2014) indexado por `nconst`
-    para directores, guionistas (`writers`) y actores, más raíces de franquicias exitosas previas.
+    Construye el estado histórico estrictamente anterior a 2015 (1980-2014, 100% Internacional sin EE. UU.)
+    indexado por `nconst` para directores, guionistas (`writers`) y actores, más estadísticas empíricas
+    de presupuestos reales verificados (`empirical_movie_budgets.parquet`) previos a 2015.
     """
     dir_acc: dict[str, list[float]] = {}
     wri_acc: dict[str, list[float]] = {}
@@ -179,9 +150,22 @@ def _build_pre2015_base_state(archive_records: list[tuple]) -> dict:
     act_coactors: dict[str, set[str]] = {}
     act_markets: dict[str, set[str]] = {}
     franchise_stems: set[str] = set()
+    bud_cnt_acc: dict[str, list[float]] = {}
+    bud_gen_acc: dict[str, list[float]] = {}
+    bud_all_logs: list[float] = []
 
-    for c_code, pg, p_title, dir_nc, dir_nm, wri_nc, act_nc, act_nm, s_flag, i_flag in archive_records:
+    for c_code, pg, p_title, dir_nc, dir_nm, wri_nc, act_nc, act_nm, s_flag, i_flag, real_bud in archive_records:
         sv, iv = float(s_flag), float(i_flag)
+        if real_bud is not None and not pd.isna(real_bud) and float(real_bud) > 0:
+            lb = math.log1p(float(real_bud))
+            bud_all_logs.append(lb)
+            bc = bud_cnt_acc.setdefault(str(c_code), [0.0, 0.0])
+            bc[0] += 1.0
+            bc[1] += lb
+            bg = bud_gen_acc.setdefault(str(pg or "Drama"), [0.0, 0.0])
+            bg[0] += 1.0
+            bg[1] += lb
+
         if sv >= 1.0:
             stem = _title_franchise_stem(p_title)
             if stem:
@@ -231,6 +215,9 @@ def _build_pre2015_base_state(archive_records: list[tuple]) -> dict:
         "act_degree": {a: len(s) for a, s in act_coactors.items()},
         "act_markets": {a: tuple(s) for a, s in act_markets.items()},
         "franchise_stems": tuple(franchise_stems),
+        "bud_cnt_acc": bud_cnt_acc,
+        "bud_gen_acc": bud_gen_acc,
+        "bud_global_mean_log": float(np.mean(bud_all_logs)) if bud_all_logs else math.log1p(4.5),
     }
 
 
@@ -240,17 +227,44 @@ def _build_pre2015_base_state(archive_records: list[tuple]) -> dict:
 
 class PreReleaseHistoricalEncoder(BaseEstimator, TransformerMixin):
     """
-    Extractor ex-ante v13.0:
+    Extractor ex-ante v14.0 (100% Internacional sin EE. UU. + Presupuestos Empíricos Reales):
     - Indexa directores, guionistas (`writers`) y elenco por ID canónico `nconst` (`< startYear`).
-    - Detecta franquicias/secuelas/IP previa sin mirar el futuro (`< startYear`).
-    - Presupuesto hedónico y `pitch_text` (`primaryTitle + originalTitle + genres`) 100% uniformes
-      (CERO lectura de presupuestos o sinopsis individuales de `tmdb_titles_cache.json`).
+    - Integra directamente los presupuestos reales verificados (`real_budget_usd2024_m` de
+      `empirical_movie_budgets.parquet`, deflactados a USD 2024 vía CPI-U) y ajusta un estimador
+      empírico `Ridge` exclusivamente sobre los presupuestos reales observados en `Train` para las
+      obras/series sin presupuesto público divulgado (cero multiplicadores inventados).
     """
 
     def __init__(self, base_pre2015: dict | None = None, market_lookup: dict | None = None, anonymize_country: bool = True):
         self.base_pre2015 = base_pre2015
         self.market_lookup = market_lookup
         self.anonymize_country = anonymize_country
+
+    def _build_budget_reg_row(
+        self,
+        c_log_prior: float,
+        g_log_prior: float,
+        rt_val: float,
+        d_titles: float,
+        w_titles: float,
+        a_titles: float,
+        is_seq: float,
+        is_bridge: float,
+        tt_str: str,
+    ) -> list[float]:
+        rt_clean = rt_val if (not pd.isna(rt_val) and 20.0 <= rt_val <= 300.0) else 95.0
+        is_tv = 1.0 if tt_str in ("tvSeries", "tvMiniSeries") else 0.0
+        return [
+            c_log_prior,
+            g_log_prior,
+            math.log1p(rt_clean),
+            math.log1p(d_titles),
+            math.log1p(w_titles),
+            math.log1p(a_titles),
+            is_seq,
+            is_bridge,
+            is_tv,
+        ]
 
     def fit(self, X: pd.DataFrame, y=None):
         base = self.base_pre2015 or {}
@@ -262,6 +276,47 @@ class PreReleaseHistoricalEncoder(BaseEstimator, TransformerMixin):
         act_deg = dict(base.get("act_degree", {}))
         act_mkts = {k: set(v) for k, v in base.get("act_markets", {}).items()}
         fran_stems = set(base.get("franchise_stems", ()))
+
+        # Acumuladores empíricos de presupuestos reales (pre-2015 + exclusivamente Train)
+        bud_cnt = {k: v[:] for k, v in base.get("bud_cnt_acc", {}).items()}
+        bud_gen = {k: v[:] for k, v in base.get("bud_gen_acc", {}).items()}
+        global_log_b = float(base.get("bud_global_mean_log", math.log1p(4.5)))
+        train_obs_logs: list[float] = []
+
+        if "real_budget_usd2024_m" in X.columns:
+            for row_b in X.itertuples(index=False):
+                rb = getattr(row_b, "real_budget_usd2024_m", np.nan)
+                if rb is not None and not pd.isna(rb) and float(rb) > 0:
+                    lb = math.log1p(float(rb))
+                    train_obs_logs.append(lb)
+                    cc = str(row_b.domestic_region)
+                    pg_b = str(row_b.primary_genre) if pd.notna(row_b.primary_genre) else "Drama"
+                    bc = bud_cnt.setdefault(cc, [0.0, 0.0])
+                    bc[0] += 1.0
+                    bc[1] += lb
+                    bg = bud_gen.setdefault(pg_b, [0.0, 0.0])
+                    bg[0] += 1.0
+                    bg[1] += lb
+
+        if train_obs_logs:
+            global_log_b = float(0.5 * global_log_b + 0.5 * float(np.mean(train_obs_logs)))
+        self.emp_global_log_b_ = global_log_b
+
+        # Contracción Empirical Bayes de presupuesto real por país y por género (100% desde datos reales)
+        self.emp_country_log_b_: dict[str, float] = {}
+        for cc, (cnt_b, sum_lb) in bud_cnt.items():
+            self.emp_country_log_b_[cc] = (sum_lb + 8.0 * global_log_b) / (cnt_b + 8.0)
+
+        c_vals = np.array(list(self.emp_country_log_b_.values()), dtype=np.float64) if self.emp_country_log_b_ else np.array([global_log_b])
+        self.emp_country_quartiles_ = np.percentile(c_vals, [25, 50, 75])
+        self.emp_tier_centers_ = np.percentile(c_vals, [15, 40, 65, 88])
+
+        self.emp_genre_log_b_: dict[str, float] = {}
+        self.emp_genre_med_m_: dict[str, float] = {}
+        for gg, (cnt_g, sum_lg) in bud_gen.items():
+            lg_eb = (sum_lg + 10.0 * global_log_b) / (cnt_g + 10.0)
+            self.emp_genre_log_b_[gg] = lg_eb
+            self.emp_genre_med_m_[gg] = max(0.35, math.expm1(lg_eb))
 
         self.yearly_snapshots_: dict[int, tuple] = {}
         has_labels = ("train_only_y_succ" in X.columns) and ("train_only_y_intl" in X.columns)
@@ -322,16 +377,76 @@ class PreReleaseHistoricalEncoder(BaseEstimator, TransformerMixin):
                     cgst[2] += iv
 
         self.prior_succ_ = 0.155
-        self.prior_intl_ = 0.335
+        self.prior_intl_ = 0.385
+
+        # Priors históricos globales por Género (100% Country-Blind: sin consultar código de país)
+        g_tot: dict[str, list[float]] = {}
+        last_cg_snap = self.yearly_snapshots_[2024][4]
+        for (_, pg_k), st_g in last_cg_snap.items():
+            acc_g = g_tot.setdefault(pg_k, [0.0, 0.0, 0.0])
+            acc_g[0] += st_g[0]
+            acc_g[1] += st_g[1]
+            acc_g[2] += st_g[2]
+        self.genre_prior_sr_ = {
+            pg_k: (v_g[1] + 10.0 * self.prior_succ_) / (v_g[0] + 10.0) for pg_k, v_g in g_tot.items()
+        }
+        self.genre_prior_ir_ = {
+            pg_k: (v_g[2] + 10.0 * self.prior_intl_) / (v_g[0] + 10.0) for pg_k, v_g in g_tot.items()
+        }
+
+        # Ajustar regresor empírico Ridge sobre los presupuestos REALES verificados dentro de X (Train)
+        self.budget_ridge_: Ridge | None = None
+        if "real_budget_usd2024_m" in X.columns:
+            Xb_rows, yb_vals = [], []
+            for row in X.itertuples(index=False):
+                rb = getattr(row, "real_budget_usd2024_m", np.nan)
+                if rb is None or pd.isna(rb) or float(rb) <= 0:
+                    continue
+                yr = int(min(2025, max(2015, int(row.startYear))))
+                dir_snap, wri_snap, act_snap, _, _, _, _, home_mkt_snap, fran_snap = self.yearly_snapshots_[yr]
+                cc = str(row.domestic_region)
+                pg = str(row.primary_genre) if pd.notna(row.primary_genre) else "Drama"
+                c_lp = self._country_log_budget_prior(cc)
+                g_lp = self.emp_genre_log_b_.get(pg, self.emp_global_log_b_)
+
+                d_ids = _extract_canonical_ids(getattr(row, "director_nconsts_str", ""), row.directors_str, limit=3)
+                d_t = max([dir_snap[d][0] for d in d_ids if d in dir_snap], default=0.0)
+                w_ids = _extract_canonical_ids(getattr(row, "writer_nconsts_str", ""), "", limit=3)
+                w_t = max([wri_snap[w][0] for w in w_ids if w in wri_snap], default=0.0)
+                a_ids = _extract_canonical_ids(getattr(row, "nconsts_str", ""), row.actors_str, limit=4)
+                a_t = max([act_snap[a][0] for a in a_ids if a in act_snap], default=0.0)
+                homes = {home_mkt_snap[a] for a in a_ids if a in home_mkt_snap}
+                is_br = 1.0 if ("MULTI" in homes or len(homes) >= 2) else 0.0
+                p_t = str(row.primaryTitle or "")
+                st_n = _title_franchise_stem(p_t)
+                is_sq = 1.0 if (_SEQUEL_REGEX.search(p_t) or (st_n and st_n in fran_snap)) else 0.0
+
+                Xb_rows.append(
+                    self._build_budget_reg_row(
+                        c_lp, g_lp, float(row.runtimeMinutes) if pd.notna(row.runtimeMinutes) else 95.0,
+                        d_t, w_t, a_t, is_sq, is_br, str(row.titleType),
+                    )
+                )
+                yb_vals.append(math.log1p(float(rb)))
+
+            if len(Xb_rows) >= 50:
+                reg = Ridge(alpha=15.0, random_state=42)
+                reg.fit(np.asarray(Xb_rows, dtype=np.float64), np.asarray(yb_vals, dtype=np.float64))
+                self.budget_ridge_ = reg
+
         return self
+
+    def _country_log_budget_prior(self, c_code: str) -> float:
+        if self.anonymize_country:
+            return float(self.emp_global_log_b_)
+        return float(self.emp_country_log_b_.get(c_code, self.emp_global_log_b_))
 
     def transform(self, X: pd.DataFrame) -> pd.DataFrame:
         mkt = self.market_lookup or {}
-        cost_map = mkt.get("cost_map", {})
         inet_map = mkt.get("inet_map", {})
 
         n = len(X)
-        num_data = np.empty((n, 27), dtype=np.float64)
+        num_data = np.empty((n, 28), dtype=np.float64)
         cat_dom, cat_pg, cat_sg, cat_tt, text_pitch = [], [], [], [], []
 
         for i, row in enumerate(X.itertuples(index=False)):
@@ -417,19 +532,43 @@ class PreReleaseHistoricalEncoder(BaseEstimator, TransformerMixin):
                 cg_sr, cg_ir = c_sr, c_ir
 
             if self.anonymize_country:
-                cg_sr_feat = round(float(cg_sr) / 0.08) * 0.08 if pd.notna(cg_sr) else np.nan
-                cg_ir_feat = round(float(cg_ir) / 0.08) * 0.08 if pd.notna(cg_ir) else np.nan
+                cg_sr_feat = float(self.genre_prior_sr_.get(pg, self.prior_succ_))
+                cg_ir_feat = float(self.genre_prior_ir_.get(pg, self.prior_intl_))
             else:
                 cg_sr_feat, cg_ir_feat = cg_sr, cg_ir
 
             g_raw = str(row.genres) if pd.notna(row.genres) else ""
             tt_str = str(row.titleType)
-            est_budget = _compute_uniform_hedonic_budget(c_code, tt_str, g_raw, cost_map, self.anonymize_country)
+            rt_raw = float(row.runtimeMinutes) if pd.notna(row.runtimeMinutes) else np.nan
+            c_lp = self._country_log_budget_prior(c_code)
+            g_lp = self.emp_genre_log_b_.get(pg, self.emp_global_log_b_)
+
+            # Presupuesto Real Verificado (Dataset Empírico CPI-2024) o Estimador Ridge aprendido en Train sobre presupuestos reales
+            rb_obs = getattr(row, "real_budget_usd2024_m", np.nan)
+            if rb_obs is not None and not pd.isna(rb_obs) and float(rb_obs) > 0:
+                est_budget = float(rb_obs)
+            elif self.budget_ridge_ is not None:
+                x_b = np.asarray(
+                    [self._build_budget_reg_row(
+                        c_lp, g_lp, rt_raw if not pd.isna(rt_raw) else 95.0,
+                        dir_prior_titles, wri_prior_titles, cast_prior_max_titles,
+                        is_sequel_or_ip, is_multimarket_bridge_cast, tt_str,
+                    )],
+                    dtype=np.float64,
+                )
+                pred_lb = float(np.clip(self.budget_ridge_.predict(x_b)[0], math.log1p(0.15), math.log1p(120.0)))
+                est_budget = round(float(math.expm1(pred_lb)), 3)
+            else:
+                est_budget = round(float(math.expm1(0.5 * c_lp + 0.5 * g_lp)), 3)
+
+            g_emp_med = self.emp_genre_med_m_.get(pg, max(0.5, math.expm1(self.emp_global_log_b_)))
+            budget_rel_genre = round(float(np.clip(est_budget / max(0.35, g_emp_med), 0.05, 25.0)), 3)
             inet_m = float(inet_map.get(c_code, 25.0))
 
             num_data[i] = [
-                float(row.runtimeMinutes) if pd.notna(row.runtimeMinutes) else np.nan,
+                rt_raw,
                 est_budget,
+                budget_rel_genre,
                 dir_prior_titles,
                 wri_prior_titles,
                 cast_prior_max_titles,
@@ -460,12 +599,12 @@ class PreReleaseHistoricalEncoder(BaseEstimator, TransformerMixin):
             cat_pg.append(pg)
             cat_sg.append(str(row.secondary_genre) if pd.notna(row.secondary_genre) else "Missing")
             cat_tt.append(tt_str)
-            # Texto 100% uniforme en las 53,393 obras (sin sinopsis parciales de caché TMDB)
             pitch_uniform = f"{p_title_s} {o_title_s if has_distinct_orig_title else ''} {g_raw.replace(',', ' ')} {tt_str}".strip()
             text_pitch.append(pitch_uniform)
 
         num_cols = [
-            "runtimeMinutes", "est_budget_usd2024_m", "dir_prior_titles", "wri_prior_titles",
+            "runtimeMinutes", "est_budget_usd2024_m", "budget_vs_genre_empirical_ratio",
+            "dir_prior_titles", "wri_prior_titles",
             "cast_prior_max_titles", "cast_graph_degree_prior", "cast_cross_border_diversity",
             "country_prior_volume", "country_internet_users_m",
             "dir_prior_succ_rate", "dir_prior_intl_rate",
@@ -567,9 +706,13 @@ def load_raw_modeling_corpus() -> tuple[pd.DataFrame, dict, dict]:
     con = duckdb.connect()
     master_p = PARQUET_FILES["master"]
     basics_p = PARQUET_FILES["basics"]
-    ratings_p = PARQUET_FILES["ratings"]
     cast_p = PARQUET_FILES["cast"]
     fin_p = PARQUET_DIR / "country_financials_and_bias.parquet"
+    emp_bud_p = PARQUET_DIR / "empirical_movie_budgets.parquet"
+    has_emp_bud = emp_bud_p.exists()
+
+    emp_join_arch = f"LEFT JOIN '{emp_bud_p.as_posix()}' eb ON m.tconst = eb.tconst" if has_emp_bud else ""
+    emp_sel_arch = "eb.budget_usd2024_m AS real_budget_usd2024_m" if has_emp_bud else "CAST(NULL AS DOUBLE) AS real_budget_usd2024_m"
 
     df_arch = con.execute(f"""
         SELECT
@@ -582,15 +725,19 @@ def load_raw_modeling_corpus() -> tuple[pd.DataFrame, dict, dict]:
             COALESCE(c.nconsts_str, '') AS act_nc,
             COALESCE(c.actors_str, '') AS act_nm,
             CASE WHEN m.in_netflix_top10 = 1 OR (m.bayesian_rating >= 6.85 AND m.numVotes >= 1500) THEN 1 ELSE 0 END AS y_succ,
-            CASE WHEN m.num_regiones >= 15 OR m.netflix_paises_alcanzados >= 5 THEN 1 ELSE 0 END AS y_intl
+            CASE WHEN m.num_regiones >= 15 OR m.netflix_paises_alcanzados >= 5 THEN 1 ELSE 0 END AS y_intl,
+            {emp_sel_arch}
         FROM '{master_p.as_posix()}' m
         LEFT JOIN '{cast_p.as_posix()}' c ON m.tconst = c.tconst
+        {emp_join_arch}
         WHERE m.startYear BETWEEN 1980 AND 2014
-          AND m.domestic_region NOT IN ('UNKNOWN', 'XWW', 'XWG')
+          AND m.domestic_region NOT IN ('US', 'UNKNOWN', 'XWW', 'XWG')
     """).df()
     base_pre2015 = _build_pre2015_base_state(list(df_arch.itertuples(index=False, name=None)))
 
     extra_anom_p = PARQUET_DIR / "ml_raw_anomalies_2015_2023.parquet"
+    emp_join_anom = f"LEFT JOIN '{emp_bud_p.as_posix()}' eba ON a.tconst = eba.tconst" if has_emp_bud else ""
+    emp_sel_anom = "eba.budget_usd2024_m AS real_budget_usd2024_m" if has_emp_bud else "CAST(NULL AS DOUBLE) AS real_budget_usd2024_m"
     union_extra_sql = ""
     if extra_anom_p.exists():
         union_extra_sql = f"""
@@ -604,8 +751,11 @@ def load_raw_modeling_corpus() -> tuple[pd.DataFrame, dict, dict]:
             COALESCE(a.directors_str, '') AS directors_str,
             COALESCE(a.nconsts_str, '') AS nconsts_str,
             COALESCE(a.director_nconsts_str, '') AS director_nconsts_str,
-            COALESCE(a.writer_nconsts_str, '') AS writer_nconsts_str
+            COALESCE(a.writer_nconsts_str, '') AS writer_nconsts_str,
+            {emp_sel_anom}
         FROM '{extra_anom_p.as_posix()}' a
+        {emp_join_anom}
+        WHERE a.domestic_region NOT IN ('US', 'UNKNOWN', 'XWW', 'XWG')
         """
 
     df_main = con.execute(f"""
@@ -618,14 +768,18 @@ def load_raw_modeling_corpus() -> tuple[pd.DataFrame, dict, dict]:
             COALESCE(c.directors_str, '') AS directors_str,
             COALESCE(c.nconsts_str, '') AS nconsts_str,
             COALESCE(c.director_nconsts_str, '') AS director_nconsts_str,
-            COALESCE(c.writer_nconsts_str, '') AS writer_nconsts_str
+            COALESCE(c.writer_nconsts_str, '') AS writer_nconsts_str,
+            {emp_sel_arch}
         FROM '{master_p.as_posix()}' m
         JOIN '{basics_p.as_posix()}' b ON m.tconst = b.tconst
         LEFT JOIN '{cast_p.as_posix()}' c ON m.tconst = c.tconst
+        {emp_join_arch}
         WHERE m.startYear BETWEEN 2015 AND 2023
-          AND m.domestic_region NOT IN ('UNKNOWN', 'XWW', 'XWG')
+          AND m.domestic_region NOT IN ('US', 'UNKNOWN', 'XWW', 'XWG')
         {union_extra_sql}
     """).df()
+    df_main = df_main.drop_duplicates(subset=["tconst"], keep="first").reset_index(drop=True)
+    assert int((df_main["domestic_region"] == "US").sum()) == 0, "No deben existir obras de EE. UU. en el corpus ML!"
 
     cost_map, bias_map = {}, {}
     if fin_p.exists():
@@ -680,20 +834,25 @@ def fit_ipsw_survivorship_model_on_train(
     de visibilidad (`numVotes >= 100`), excluyendo estrictamente las filas de Validation y Test.
     """
     basics_p = PARQUET_FILES["basics"]
+    akas_p = PARQUET_FILES["akas_agg"]
     if not basics_p.exists():
         return None, 1.0, {"enabled": False}
 
     con = duckdb.connect()
+    akas_join = f"LEFT JOIN '{akas_p.as_posix()}' ak ON b.tconst = ak.tconst" if akas_p.exists() else ""
+    akas_filter = "AND COALESCE(ak.domestic_region, '') != 'US'" if akas_p.exists() else ""
     df_all_b = con.execute(f"""
         SELECT
-            tconst,
-            titleType,
-            COALESCE(runtimeMinutes, -1) AS runtimeMinutes,
-            SPLIT_PART(COALESCE(genres, 'Missing'), ',', 1) AS primary_genre
-        FROM '{basics_p.as_posix()}'
-        WHERE startYear BETWEEN 2015 AND 2023
-          AND titleType IN ('movie', 'tvSeries', 'tvMiniSeries')
-          AND COALESCE(isAdult, 0) = 0
+            b.tconst,
+            b.titleType,
+            COALESCE(b.runtimeMinutes, -1) AS runtimeMinutes,
+            SPLIT_PART(COALESCE(b.genres, 'Missing'), ',', 1) AS primary_genre
+        FROM '{basics_p.as_posix()}' b
+        {akas_join}
+        WHERE b.startYear BETWEEN 2015 AND 2023
+          AND b.titleType IN ('movie', 'tvSeries', 'tvMiniSeries')
+          AND COALESCE(b.isAdult, 0) = 0
+          {akas_filter}
     """).df()
     con.close()
 
@@ -759,10 +918,12 @@ def compute_ipsw_and_cost_weights(
 
     cost_w = np.ones(n, dtype=np.float64)
     for i, row in enumerate(X_df.itertuples(index=False)):
-        b_hedonic = _compute_uniform_hedonic_budget(
-            str(row.domestic_region), str(row.titleType), str(row.genres or ""), cost_map, anonymize_country=True
-        )
-        cost_w[i] = 1.0 + 0.25 * math.log1p(b_hedonic)
+        rb = getattr(row, "real_budget_usd2024_m", np.nan)
+        if rb is not None and not pd.isna(rb) and float(rb) > 0:
+            b_val = float(rb)
+        else:
+            b_val = float(cost_map.get(str(row.domestic_region), 4.2))
+        cost_w[i] = 1.0 + 0.25 * math.log1p(max(0.2, b_val))
 
     combined = ipsw * cost_w
     return combined / np.mean(combined)
@@ -781,7 +942,8 @@ def build_column_transformer(
     anomaly_cols = ["runtimeMinutes"]
     if anonymize_country:
         heavy_tail_cols = [
-            "est_budget_usd2024_m", "dir_prior_titles", "wri_prior_titles",
+            "est_budget_usd2024_m", "budget_vs_genre_empirical_ratio",
+            "dir_prior_titles", "wri_prior_titles",
             "cast_prior_max_titles", "cast_graph_degree_prior", "cast_cross_border_diversity"
         ]
         bounded_num_cols = (
@@ -798,7 +960,8 @@ def build_column_transformer(
         cat_cols = ["primary_genre", "secondary_genre", "titleType"]
     else:
         heavy_tail_cols = [
-            "est_budget_usd2024_m", "dir_prior_titles", "wri_prior_titles",
+            "est_budget_usd2024_m", "budget_vs_genre_empirical_ratio",
+            "dir_prior_titles", "wri_prior_titles",
             "cast_prior_max_titles", "cast_graph_degree_prior", "cast_cross_border_diversity",
             "country_prior_volume", "country_internet_users_m"
         ]
@@ -895,7 +1058,7 @@ def analyze_outliers_on_train_only(X_train_with_targets: pd.DataFrame, base_pre2
 
     inspected_vars = [
         ("runtimeMinutes", "Error de Carga + Cola Derecha (Cortos/Telenovelas mal cargadas en IMDb: 1 a 1.611 min)", "Anomalías (<20m o >300m) -> NaN + Imputación Mediana + Winsorización IQR"),
-        ("est_budget_usd2024_m", "Presupuesto Hedónico Ex-Ante Uniforme (100% libre de asimetría de caché TMDB)", "Winsorización p99.5 + Transformación log1p + RobustScaler"),
+        ("est_budget_usd2024_m", "Presupuesto Empírico Real CPI-2024 (TMDB-IMDb + Wikidata + API + Ridge en Train)", "Winsorización p99.5 + Transformación log1p + RobustScaler"),
         ("dir_prior_titles", "Extremo Real de Carrera (Directores canónicos `nconst` con decenas de obras previas)", "Conservar fila + Winsorización p99.5 + Transformación log1p + RobustScaler"),
         ("wri_prior_titles", "Extremo Real de Guionistas (`writers nconst` prolíficos en `title.crew`)", "Conservar fila + Winsorización p99.5 + Transformación log1p + RobustScaler"),
         ("cast_graph_degree_prior", "Extremo Real de Red (Actores `nconst` altamente conectados en el grafo < startYear)", "Conservar fila + Winsorización p99.5 + Transformación log1p + RobustScaler"),
@@ -1084,7 +1247,8 @@ def _clean_feature_label(raw_name: str) -> str:
     clean = raw_name.split("__")[-1]
     labels_es = {
         "runtimeMinutes": "Duración (min)",
-        "est_budget_usd2024_m": "Presupuesto Hedónico Ex-Ante",
+        "est_budget_usd2024_m": "Presupuesto Real CPI-2024 (USD M)",
+        "budget_vs_genre_empirical_ratio": "Intensidad de Capital vs. Género",
         "dir_prior_titles": "Obras Previas Director (nconst)",
         "wri_prior_titles": "Obras Previas Guionista (nconst)",
         "cast_prior_max_titles": "Experiencia Previa Elenco (nconst)",
@@ -1426,7 +1590,7 @@ def _stacking_joint_features(p1: np.ndarray, p2: np.ndarray, p1_chain: np.ndarra
 def run_investment_ml_pipeline() -> dict:
     t0 = time.time()
     print("=" * 88)
-    print("PIPELINE ML SENIOR v13.0: NCONST + WRITERS + IPSW + ZERO TMDB LEAKAGE + LCB + ISOTONIC")
+    print("PIPELINE ML SENIOR v14.0: 100% INTERNACIONAL (SIN EE. UU.) + PRESUPUESTOS REALES (27.9k)")
     print("=" * 88)
 
     df_raw, base_pre2015, market_lookup = load_raw_modeling_corpus()
@@ -1434,17 +1598,34 @@ def run_investment_ml_pipeline() -> dict:
     raw_feature_cols = [
         "tconst", "primaryTitle", "originalTitle", "titleType", "startYear", "runtimeMinutes",
         "genres", "primary_genre", "secondary_genre", "domestic_region",
-        "actors_str", "directors_str", "nconsts_str", "director_nconsts_str", "writer_nconsts_str"
+        "actors_str", "directors_str", "nconsts_str", "director_nconsts_str", "writer_nconsts_str",
+        "real_budget_usd2024_m",
     ]
     assert set(raw_feature_cols).isdisjoint(set(POST_RELEASE_FORBIDDEN_COLUMNS)), "Fuga detectada en columnas!"
 
     # ==========================================================================
     # ETAPA 1: SPLIT ESTRATIFICADO 70% TRAIN / 15% VALIDATION / 15% TEST + IPSW
     # ==========================================================================
-    joint_strat = df_raw["y_success"].values * 2 + df_raw["y_intl"].values
+    joint_y_raw = df_raw["y_success"].values * 2 + df_raw["y_intl"].values
+    c_counts = df_raw["domestic_region"].value_counts()
+    major_c_set = set(c_counts[c_counts >= 90].index.tolist())
+    raw_strata = np.array([
+        f"{c if c in major_c_set else 'OTHER'}_{jy}"
+        for c, jy in zip(df_raw["domestic_region"].tolist(), joint_y_raw.tolist())
+    ])
+    strata_vc = pd.Series(raw_strata).value_counts()
+    joint_strat = np.array([
+        s if strata_vc.get(s, 0) >= 8 else f"OTHER_{s.split('_')[-1]}"
+        for s in raw_strata
+    ])
     idx_all = np.arange(len(df_raw))
     idx_train, idx_temp = train_test_split(idx_all, test_size=0.30, stratify=joint_strat, random_state=42)
-    idx_val, idx_test = train_test_split(idx_temp, test_size=0.50, stratify=joint_strat[idx_temp], random_state=42)
+    temp_vc = pd.Series(joint_strat[idx_temp]).value_counts()
+    temp_strat = np.array([
+        s if temp_vc.get(s, 0) >= 4 else s.split("_")[-1]
+        for s in joint_strat[idx_temp]
+    ])
+    idx_val, idx_test = train_test_split(idx_temp, test_size=0.50, stratify=temp_strat, random_state=42)
 
     df_train_full = df_raw.iloc[idx_train].reset_index(drop=True)
     df_val_full = df_raw.iloc[idx_val].reset_index(drop=True)
@@ -1749,14 +1930,24 @@ def run_investment_ml_pipeline() -> dict:
     df_eval_countries["pred_joint_intl_hit"] = test_joint_chained
     df_eval_countries["actual_joint_intl_hit"] = ((df_eval_countries["y_success"] == 1) & (df_eval_countries["y_intl"] == 1)).astype(np.int32)
 
-    global_prior_mean = float(np.mean(test_joint_chained))
-    global_prior_top30 = float(np.mean(np.sort(test_joint_chained)[::-1][: max(10, int(len(test_joint_chained) * 0.30))]))
-    m0_eb = 45.0  # Fuerza del prior Empirical Bayes para contraer muestras chicas (ej. N=30)
+    # Prior Empirical Bayes no dominado por mega-volumen de un solo país (mediana inter-país en mercados >= 25 obras, excl. US)
+    eligible_c_means, eligible_c_top30 = [], []
+    for c_code_p, grp_p in df_eval_countries.groupby("domestic_region"):
+        if c_code_p in ("US", "UNKNOWN") or len(grp_p) < 25:
+            continue
+        jp_p = np.sort(grp_p["pred_joint_intl_hit"].values)[::-1]
+        tk_p = max(5, int(math.ceil(len(jp_p) * 0.30)))
+        eligible_c_means.append(float(np.mean(jp_p)))
+        eligible_c_top30.append(float(np.mean(jp_p[:tk_p])))
+
+    global_prior_mean = float(np.median(eligible_c_means)) if eligible_c_means else float(np.mean(test_joint_chained))
+    global_prior_top30 = float(np.median(eligible_c_top30)) if eligible_c_top30 else float(np.mean(test_joint_chained))
+    m0_eb = 18.0  # Contracción Empirical Bayes equilibrada (evita arrastrar muestras medianas hacia el mega-volumen de India)
 
     cost_map, bias_map, inet_map = market_lookup["cost_map"], market_lookup["bias_map"], market_lookup["inet_map"]
     country_ranking_rows = []
     for c_code, grp in df_eval_countries.groupby("domestic_region"):
-        if c_code in ("US", "GB", "UNKNOWN") or len(grp) < 18:
+        if c_code in ("US", "UNKNOWN") or len(grp) < 25:
             continue
         n_c = float(len(grp))
         joint_probs = np.sort(grp["pred_joint_intl_hit"].values)[::-1]
@@ -1842,7 +2033,7 @@ def run_investment_ml_pipeline() -> dict:
     # ==========================================================================
     walk_forward_results = run_walk_forward_temporal_validation(df_raw, raw_feature_cols, base_pre2015, market_lookup)
 
-    print("\n[Ablación Anti-Overfitting] Evaluando GroupKFold sobre países nuevos...")
+    print("\n[Ablación Anti-Overfitting] Evaluando GroupKFold sobre países genuinamente nuevos (sin historial pre-2015 del país oculto)...")
     gkf = GroupKFold(n_splits=5)
     groups_c = df_train_full["domestic_region"].values
     unseen_c_probs_id = np.zeros(len(df_train_full), dtype=np.float64)
@@ -1851,9 +2042,23 @@ def run_investment_ml_pipeline() -> dict:
         X_gtr = X_train.iloc[g_tr].copy()
         X_gte = X_train.iloc[g_te].drop(columns=["train_only_y_succ", "train_only_y_intl"]).copy()
         y_gtr = y1_train[g_tr]
+        held_countries = set(X_gte["domestic_region"].astype(str).unique().tolist())
+
+        # Enmascarar del archivo pre-2015 y de inet_map los países retenidos en g_te para que sean 100% desconocidos
+        base_fold_unseen = {
+            **base_pre2015,
+            "cnt_acc": {k: v for k, v in base_pre2015.get("cnt_acc", {}).items() if k not in held_countries},
+            "cg_acc": {k: v for k, v in base_pre2015.get("cg_acc", {}).items() if k[0] not in held_countries},
+            "bud_cnt_acc": {k: v for k, v in base_pre2015.get("bud_cnt_acc", {}).items() if k not in held_countries},
+        }
+        mkt_fold_unseen = {
+            **market_lookup,
+            "inet_map": {k: v for k, v in market_lookup.get("inet_map", {}).items() if k not in held_countries},
+        }
+
         for is_anon, out_arr in [(False, unseen_c_probs_id), (True, unseen_c_probs_an)]:
             p_g = Pipeline([
-                ("prep", build_preprocessing_pipeline(base_pre2015, market_lookup, treat_outliers=True, scale_for_linear=False, anonymize_country=is_anon, include_pitch_svd=False)),
+                ("prep", build_preprocessing_pipeline(base_fold_unseen, mkt_fold_unseen, treat_outliers=True, scale_for_linear=False, anonymize_country=is_anon, include_pitch_svd=False)),
                 ("clf", LGBMClassifier(n_estimators=150, learning_rate=0.05, num_leaves=31, verbose=-1, n_jobs=-1, random_state=42)),
             ])
             p_g.fit(X_gtr, y_gtr)
@@ -1913,8 +2118,9 @@ def run_investment_ml_pipeline() -> dict:
             interactive_curves["validation_pr"][task_key][m_name] = _downsample_xy(rec_v, prec_v, 65)
 
     # Serializar EXACTAMENTE los campeones ganadores (`clf_champ1`, `clf_champ2`), sus calibradores isotónicos y el Stacking Meta-Learner!
+    emp_genre_medians = prep_tree.named_steps["ex_ante_features"].emp_genre_med_m_
     sim_bundle = {
-        "version": "v13",
+        "version": "v14",
         "champ1_name": champ1_name,
         "champ2_name": champ2_name,
         "col_prep_tree": prep_tree.named_steps["column_prep"],
@@ -1932,11 +2138,23 @@ def run_investment_ml_pipeline() -> dict:
         "stack_joint_meta": stack_joint_meta,
         "cost_map": cost_map,
         "bias_map": bias_map,
+        "emp_genre_medians": emp_genre_medians,
     }
     (DATA_DIR / "ml_greenlight_simulator.pkl").write_bytes(pickle.dumps(sim_bundle, protocol=pickle.HIGHEST_PROTOCOL))
 
+    real_bud_corpus_n = int(df_raw["real_budget_usd2024_m"].notna().sum())
+    real_bud_train_n = int(df_train_full["real_budget_usd2024_m"].notna().sum())
+
     summary_payload = {
-        "methodology_version": "v13.0 — Zero TMDB Leakage + Canonical nconst/Writers + IPSW Survivorship + Cohort Exposure + EB-LCB + Isotonic Stacking",
+        "methodology_version": "v14.0 — 100% International (No US) + Empirical Production Budgets (27.9k TMDB-IMDb/Wikidata/API) + Canonical nconst/Writers + IPSW + EB-LCB",
+        "us_excluded_strictly": True,
+        "empirical_budgets_dataset": {
+            "parquet_file": "output/parquet/empirical_movie_budgets.parquet",
+            "sources": ["HF_TMDB_IMDb_OpenDumps", "Wikidata_SPARQL_P2130", "TMDB_Official_API"],
+            "non_us_2015_2023_real_budgets_matched": real_bud_corpus_n,
+            "train_70pct_real_budgets_matched": real_bud_train_n,
+            "undisclosed_imputation": "Train-only Empirical Ridge Log-Budget Regressor (0 hardcoded constants)",
+        },
         "country_anonymized_in_features": True,
         "no_tmdb_cache_coverage_leakage": True,
         "raw_start_year_removed_from_features": True,
@@ -2012,7 +2230,7 @@ def run_investment_ml_pipeline() -> dict:
     from src.swd_ml_figures import render_all_swd_ml_figures
     render_all_swd_ml_figures(summary_payload)
     print(
-        f"\n[✓] Pipeline ML v13.0 completado en {time.time() - t0:.2f}s | "
+        f"\n[✓] Pipeline ML v14.0 completado en {time.time() - t0:.2f}s | "
         f"Top #1 País: {df_open_countries.iloc[0]['pais']} ({df_open_countries.iloc[0]['ml_investment_recommendation_score']}) | "
         f"Spearman País vs. Realidad Test: ρ = {spearman_pred_vs_real} (Top30 ρ = {spearman_top30_vs_real})"
     )
@@ -2041,14 +2259,15 @@ def predict_project_live(params: dict) -> dict:
     """
     global _CHAMPIONS_MEM_CACHE
     sim_pkl = DATA_DIR / "ml_greenlight_simulator.pkl"
-    if (_CHAMPIONS_MEM_CACHE is None or _CHAMPIONS_MEM_CACHE.get("version") != "v13") and sim_pkl.exists():
+    if (_CHAMPIONS_MEM_CACHE is None or _CHAMPIONS_MEM_CACHE.get("version") != "v14") and sim_pkl.exists():
         _CHAMPIONS_MEM_CACHE = _SafeModelUnpickler(io.BytesIO(sim_pkl.read_bytes())).load()
 
-    if _CHAMPIONS_MEM_CACHE is None or _CHAMPIONS_MEM_CACHE.get("version") != "v13":
-        return {"error": "Modelos ML v13 en proceso de carga."}
+    if _CHAMPIONS_MEM_CACHE is None or _CHAMPIONS_MEM_CACHE.get("version") != "v14":
+        return {"error": "Modelos ML v14 en proceso de carga."}
 
     cost_map = _CHAMPIONS_MEM_CACHE.get("cost_map", {})
     bias_map = _CHAMPIONS_MEM_CACHE.get("bias_map", {})
+    emp_genre_medians = _CHAMPIONS_MEM_CACHE.get("emp_genre_medians", {})
 
     title_type = str(params.get("titleType") or "tvSeries")
     primary_genre = str(params.get("primary_genre") or "Thriller")
@@ -2089,9 +2308,13 @@ def predict_project_live(params: dict) -> dict:
     genres_combined = f"{primary_genre},{secondary_genre}" if secondary_genre and secondary_genre != "None" else primary_genre
     genre_flags = {f"g_{g.lower().replace('-', '_')}": (1.0 if g.lower() in genres_combined.lower() else 0.0) for g in TOP_GENRES_FLAGS}
 
+    g_med_live = float(emp_genre_medians.get(primary_genre, 5.0))
+    bud_rel_live = round(float(np.clip(budget_m / max(0.35, g_med_live), 0.05, 25.0)), 3)
+
     df_feat = pd.DataFrame([{
         "runtimeMinutes": runtime_min,
         "est_budget_usd2024_m": budget_m,
+        "budget_vs_genre_empirical_ratio": bud_rel_live,
         "dir_prior_titles": d_n,
         "wri_prior_titles": w_n,
         "cast_prior_max_titles": a_n,

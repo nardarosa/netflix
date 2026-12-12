@@ -118,18 +118,45 @@ def run_financial_and_bias_audit(max_api_fetches: int = 0) -> pd.DataFrame:
         emp_pen_index = round(float(np.clip(rel_ratio, 0.36, 0.98)), 2)
         votes_stats_map[c_code] = emp_pen_index
 
-    # Agrupar presupuestos reales deflactados por CPI a USD Constantes de 2024
+    # Agrupar presupuestos reales deflactados por CPI a USD Constantes de 2024 (Dataset Empírico 27.9k obras + caché TMDB)
     country_budgets_real2024: dict[str, list[float]] = {}
     country_rois: dict[str, list[float]] = {}
     total_audited_movies = 0
+    seen_budget_tconsts: set[str] = set()
+
+    emp_budgets_p = PARQUET_DIR / "empirical_movie_budgets.parquet"
+    if emp_budgets_p.exists():
+        con_b = duckdb.connect()
+        emp_df = con_b.execute(f"""
+            SELECT
+                m.tconst,
+                m.domestic_region AS country,
+                b.budget_usd2024_m,
+                b.budget_nominal_usd,
+                b.revenue_nominal_usd
+            FROM '{master_p.as_posix()}' m
+            INNER JOIN '{emp_budgets_p.as_posix()}' b ON m.tconst = b.tconst
+            WHERE m.domestic_region NOT IN ('US', 'UNKNOWN', 'XWW', 'XWG')
+              AND b.budget_nominal_usd >= 100000
+              AND m.startYear >= 2000
+        """).df()
+        con_b.close()
+        for row_b in emp_df.itertuples(index=False):
+            seen_budget_tconsts.add(str(row_b.tconst))
+            total_audited_movies += 1
+            country_budgets_real2024.setdefault(str(row_b.country), []).append(float(row_b.budget_usd2024_m))
+            if float(row_b.revenue_nominal_usd) >= 100_000 and float(row_b.budget_nominal_usd) > 0:
+                country_rois.setdefault(str(row_b.country), []).append(
+                    min(15.0, float(row_b.revenue_nominal_usd) / float(row_b.budget_nominal_usd))
+                )
 
     for tc, info in cache.items():
-        if not isinstance(info, dict):
+        if tc in seen_budget_tconsts or not isinstance(info, dict):
             continue
         c = info.get("country", "")
         bud_nom = float(info.get("budget") or 0)
         rev_nom = float(info.get("revenue") or 0)
-        if c and bud_nom >= 100_000:
+        if c and c != "US" and bud_nom >= 100_000:
             total_audited_movies += 1
             yr = year_map.get(tc, 2018)
             cpi_mult = get_cpi_deflator_to_2024(yr, cpi_table)

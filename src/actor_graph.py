@@ -33,8 +33,8 @@ class ActorAffinityGraph:
             print("[ActorGraph] Advertencia: No se encontró movie_cast.parquet.")
             return
 
-        sig = f"{cast_p.stat().st_mtime_ns}_{master_p.stat().st_mtime_ns}"
-        cache_file = CACHE_DIR / "actor_graph_v7.pkl"
+        sig = f"v14_intl_{cast_p.stat().st_mtime_ns}_{master_p.stat().st_mtime_ns}"
+        cache_file = CACHE_DIR / "actor_graph_v14_intl.pkl"
 
         if use_disk_cache and cache_file.exists():
             try:
@@ -62,6 +62,7 @@ class ActorAffinityGraph:
         FROM '{cast_p.as_posix()}' c
         INNER JOIN '{master_p.as_posix()}' m ON c.tconst = m.tconst
         WHERE m.numVotes >= 1000
+          AND m.domestic_region NOT IN ('US', 'UNKNOWN', 'XWW', 'XWG')
         """
         df = con.execute(query).df()
         con.close()

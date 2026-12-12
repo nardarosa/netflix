@@ -2,31 +2,31 @@
   "protocol": "Zero-Leakage Real Human MovieLens Leave-One-Out (Temporal Split)",
   "n_sessions_evaluated": 400,
   "k": 10,
-  "pool_titles": 8042,
+  "pool_titles": 4272,
   "models": {
     "Baseline_Popularidad": {
-      "recall_at_k": 2.75,
-      "ndcg_at_k": 0.0163,
-      "intra_list_diversity": 71.9,
-      "catalog_coverage_pct": 0.16
+      "recall_at_k": 1.75,
+      "ndcg_at_k": 0.0061,
+      "intra_list_diversity": 74.8,
+      "catalog_coverage_pct": 0.28
     },
     "Baseline_Solo_Generos": {
-      "recall_at_k": 0.5,
-      "ndcg_at_k": 0.0018,
-      "intra_list_diversity": 6.5,
-      "catalog_coverage_pct": 12.88
+      "recall_at_k": 2.0,
+      "ndcg_at_k": 0.0092,
+      "intra_list_diversity": 6.6,
+      "catalog_coverage_pct": 21.44
     },
     "Solo_Contenido_y_Grafo": {
       "recall_at_k": 3.75,
-      "ndcg_at_k": 0.0248,
+      "ndcg_at_k": 0.0197,
       "intra_list_diversity": 24.2,
-      "catalog_coverage_pct": 19.05
+      "catalog_coverage_pct": 27.32
     },
     "Hibrido_NLP_Grafo_v5": {
-      "recall_at_k": 5.75,
-      "ndcg_at_k": 0.029,
-      "intra_list_diversity": 53.4,
-      "catalog_coverage_pct": 16.2
+      "recall_at_k": 6.25,
+      "ndcg_at_k": 0.0366,
+      "intra_list_diversity": 50.3,
+      "catalog_coverage_pct": 26.24
     }
   }
 }

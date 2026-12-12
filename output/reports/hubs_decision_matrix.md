@@ -15,7 +15,7 @@
 | **BD - Bangladesh** | 41 | 6.77 | +0.26 | 2.37 | -11.22 | 0.0 | 0.0 M | *Joya Escondida Low-Cost (First-Look Deals & Licencias)* |
 | **GR - Grecia** | 57 | 6.75 | +0.24 | 2.19 | -11.4 | 0.0 | 0.0 M | *Joya Escondida Low-Cost (First-Look Deals & Licencias)* |
 | **HK - Hong Kong** | 173 | 6.73 | +0.22 | 15.45 | +1.86 | 20.0 | 159.4 M | *Tier 1 Global Hub (Invertir en Estudio Propio)* |
-| **PT - Portugal** | 61 | 6.73 | +0.22 | 5.64 | -7.95 | 1.0 | 0.0 M | *Joya Escondida Low-Cost (First-Look Deals & Licencias)* |
+| **PT - Portugal** | 61 | 6.73 | +0.22 | 5.64 | -7.95 | 1.0 | 0.0 M | *Co-Producción Estratégica en Mercado Maduro* |
 | **IS - Islandia** | 31 | 6.72 | +0.21 | 16.58 | +2.99 | 0.0 | 0.0 M | *Tier 1 Global Hub (Invertir en Estudio Propio)* |
 | **LT - Lituania** | 32 | 6.71 | +0.2 | 7.31 | -6.28 | 1.0 | 0.0 M | *Joya Escondida Low-Cost (First-Look Deals & Licencias)* |
 | **SI - Eslovenia** | 25 | 6.71 | +0.2 | 5.56 | -8.03 | 0.0 | 0.0 M | *Joya Escondida Low-Cost (First-Look Deals & Licencias)* |

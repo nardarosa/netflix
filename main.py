@@ -23,6 +23,7 @@ from src.stage3_history_trends import run_stage3
 from src.stage4_hubs_decision import run_stage4
 from src.stage5_recommender import run_stage5
 from src.audit_budgets_and_bias import run_financial_and_bias_audit
+from src.fetch_empirical_budgets import build_empirical_budgets_dataset
 from src.causal_and_genre_analytics import run_causal_and_genre_analytics
 from src.evaluate_recommender import run_offline_recommender_benchmark
 from src.investment_ml_model import run_investment_ml_pipeline
@@ -62,7 +63,9 @@ def main():
         run_stage5()
 
     if run_all or args.stage == 6:
-        print("\n>>> ETAPA 6: Presupuestos TMDB (USD 2024 CPI), Penetración Empírica IMDb y Causalidad Pre-Tratamiento")
+        print("\n>>> ETAPA 6: Dataset Empírico de Presupuestos Reales (USD 2024 CPI), Penetración IMDb/ITU y Causalidad Pre-Tratamiento")
+        if not (PARQUET_DIR / "empirical_movie_budgets.parquet").exists():
+            build_empirical_budgets_dataset(max_extra_api_calls=120)
         run_financial_and_bias_audit(max_api_fetches=0)
         run_causal_and_genre_analytics()
 
