@@ -134,8 +134,9 @@ class CrossBorderRecommender:
                 if t_tc in tc_to_pidx and len(h_tcs) >= 3:
                     all_valid.append(([tc_to_pidx[x] for x in h_tcs], tc_to_pidx[t_tc]))
 
-            # Los primeros 400 usuarios quedan 100% reservados para el benchmark; entrenamos en [400:]
-            train_sessions = all_valid[400:]
+            # Las primeras 250 sesiones humanas quedan 100% reservadas para el benchmark; entrenamos en [250:] (usuarios disjuntos)
+            eval_cutoff = 250 if len(all_valid) < 460 else 400
+            train_sessions = all_valid[eval_cutoff:]
             if len(train_sessions) < 40:
                 return
 

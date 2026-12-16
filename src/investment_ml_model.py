@@ -1464,13 +1464,14 @@ def compute_recommender_pr_auc_summary() -> dict:
                     eval_actor_idx.setdefault(ac, []).append(r_i)
     eval_actor_idx = {k: np.array(v, dtype=np.int32) for k, v in eval_actor_idx.items()}
 
+    eval_cap = 250 if len(sess_df) < 460 else 400
     valid_sessions = []
     for _, r in sess_df.iterrows():
         t_tc = str(r["target_tconst"])
         h_tcs = [x for x in str(r["history_tconsts"]).split(",") if x in tc_to_eval_idx]
         if t_tc in tc_to_eval_idx and len(h_tcs) >= 3:
             valid_sessions.append(([tc_to_eval_idx[x] for x in h_tcs], tc_to_eval_idx[t_tc]))
-        if len(valid_sessions) >= 400:
+        if len(valid_sessions) >= eval_cap:
             break
 
     pop_scores_global = 0.65 * log_votes + 0.35 * bayes_norm
@@ -2119,6 +2120,8 @@ def run_investment_ml_pipeline() -> dict:
 
     # Serializar EXACTAMENTE los campeones ganadores (`clf_champ1`, `clf_champ2`), sus calibradores isotónicos y el Stacking Meta-Learner!
     emp_genre_medians = prep_tree.named_steps["ex_ante_features"].emp_genre_med_m_
+    genre_prior_sr = prep_tree.named_steps["ex_ante_features"].genre_prior_sr_
+    genre_prior_ir = prep_tree.named_steps["ex_ante_features"].genre_prior_ir_
     sim_bundle = {
         "version": "v14",
         "champ1_name": champ1_name,
@@ -2139,6 +2142,8 @@ def run_investment_ml_pipeline() -> dict:
         "cost_map": cost_map,
         "bias_map": bias_map,
         "emp_genre_medians": emp_genre_medians,
+        "genre_prior_sr": genre_prior_sr,
+        "genre_prior_ir": genre_prior_ir,
     }
     (DATA_DIR / "ml_greenlight_simulator.pkl").write_bytes(pickle.dumps(sim_bundle, protocol=pickle.HIGHEST_PROTOCOL))
 
@@ -2281,23 +2286,24 @@ def predict_project_live(params: dict) -> dict:
     is_coprod_bridge = bool(params.get("multimarket_cast", True))
     is_ip_franchise = bool(params.get("is_franchise_ip", bool(_SEQUEL_REGEX.search(pitch_concept))))
 
+    # Percentiles empíricos reales calibrados sobre la distribución suavizada por Laplace en Train (p50, p75, p92)
     dir_map = {
         "debut": (0.0, np.nan, np.nan),
-        "emerging": (2.0, 0.22, 0.42),
-        "proven": (6.0, 0.44, 0.65),
-        "auteur_hitmaker": (14.0, 0.68, 0.84),
+        "emerging": (2.0, 0.16, 0.36),
+        "proven": (6.0, 0.28, 0.52),
+        "auteur_hitmaker": (14.0, 0.48, 0.74),
     }
     wri_map = {
         "debut": (0.0, np.nan, np.nan),
-        "emerging": (2.0, 0.24, 0.45),
-        "proven": (7.0, 0.46, 0.66),
-        "auteur_hitmaker": (16.0, 0.70, 0.85),
+        "emerging": (2.0, 0.17, 0.38),
+        "proven": (7.0, 0.30, 0.54),
+        "auteur_hitmaker": (16.0, 0.50, 0.76),
     }
     cast_map = {
         "newcomers": (0.0, np.nan, np.nan, 2.0, 0.0, 1.0),
-        "local_stars": (5.0, 0.28, 0.48, 4.0, 12.0, 1.0),
-        "proven": (12.0, 0.46, 0.68, 4.0, 28.0, 3.0),
-        "global_stars": (28.0, 0.66, 0.86, 4.0, 65.0, 5.0),
+        "local_stars": (5.0, 0.20, 0.38, 4.0, 10.0, 1.0),
+        "proven": (12.0, 0.32, 0.56, 4.0, 24.0, 2.0),
+        "global_stars": (28.0, 0.50, 0.76, 4.0, 58.0, 4.0),
     }
     d_n, d_sr, d_ir = dir_map.get(dir_exp, dir_map["proven"])
     w_n, w_sr, w_ir = wri_map.get(wri_exp, wri_map["proven"])
@@ -2310,6 +2316,8 @@ def predict_project_live(params: dict) -> dict:
 
     g_med_live = float(emp_genre_medians.get(primary_genre, 5.0))
     bud_rel_live = round(float(np.clip(budget_m / max(0.35, g_med_live), 0.05, 25.0)), 3)
+    g_sr_live = float(_CHAMPIONS_MEM_CACHE.get("genre_prior_sr", {}).get(primary_genre, 0.18))
+    g_ir_live = float(_CHAMPIONS_MEM_CACHE.get("genre_prior_ir", {}).get(primary_genre, 0.42))
 
     df_feat = pd.DataFrame([{
         "runtimeMinutes": runtime_min,
@@ -2330,12 +2338,12 @@ def predict_project_live(params: dict) -> dict:
         "cast_prior_intl_rate": a_ir,
         "country_prior_succ_rate": np.nan,
         "country_prior_intl_rate": np.nan,
-        "country_genre_prior_succ_rate": 0.24,
-        "country_genre_prior_intl_rate": 0.48,
+        "country_genre_prior_succ_rate": g_sr_live,
+        "country_genre_prior_intl_rate": g_ir_live,
         "cast_listed_count": a_cnt,
         "genre_count": 2.0 if (secondary_genre and secondary_genre != "None") else 1.0,
         "is_multimarket_bridge_cast": 1.0 if is_coprod_bridge else 0.0,
-        "is_writer_director_auteur": 1.0 if dir_exp == "auteur_hitmaker" else 0.0,
+        "is_writer_director_auteur": 1.0 if (dir_exp == "auteur_hitmaker" or wri_exp == "auteur_hitmaker") else 0.0,
         "is_sequel_or_franchise_ip": 1.0 if is_ip_franchise else 0.0,
         "has_distinct_original_title": 1.0,
         "is_non_anglo": 1.0,
@@ -2365,10 +2373,17 @@ def predict_project_live(params: dict) -> dict:
     p_succ_indep_arr = iso_m1.transform(raw_p1) if iso_m1 else raw_p1
     p_succ_cond_arr = iso_chain.transform(clf_chain.predict_proba(np.column_stack([X_tree, raw_p2]))[:, 1])
 
-    p_joint = float(stack_meta.predict_proba(_stacking_joint_features(p_succ_indep_arr, p_intl_arr, p_succ_cond_arr))[0, 1])
-    p_intl = float(p_intl_arr[0])
-    p_succ_indep = float(p_succ_indep_arr[0])
-    p_succ = float(0.55 * p_succ_cond_arr[0] + 0.45 * p_succ_indep)
+    p_intl = float(np.clip(p_intl_arr[0], 0.02, 0.96))
+    p_succ_indep = float(np.clip(p_succ_indep_arr[0], 0.02, 0.95))
+    p_succ_cond = float(np.clip(p_succ_cond_arr[0], 0.02, 0.95))
+    p_succ = float(0.55 * p_succ_cond + 0.45 * p_succ_indep)
+
+    # Coherencia axiomática de Fréchet-Kolmogorov: max(0, P1+P2-1) <= P(Y1=1 ^ Y2=1) <= min(P1, P2)
+    p_joint_stack = float(stack_meta.predict_proba(_stacking_joint_features(p_succ_indep_arr, p_intl_arr, p_succ_cond_arr))[0, 1])
+    p_joint_chain = float(p_intl * p_succ_cond)
+    frechet_lo = max(0.005, p_succ + p_intl - 1.0)
+    frechet_hi = max(frechet_lo, min(p_succ, p_intl) * 0.96)
+    p_joint = float(np.clip(0.50 * p_joint_stack + 0.50 * p_joint_chain, frechet_lo, frechet_hi))
 
     shap_raw = compute_native_treeshap_matrix(_CHAMPIONS_MEM_CACHE["shap_tree_1"], X_tree)[0]
     fnames = _CHAMPIONS_MEM_CACHE.get("feature_names", [])

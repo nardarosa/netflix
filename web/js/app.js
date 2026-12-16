@@ -377,7 +377,7 @@ function renderHero(hero, slideIdx = 0, totalSlides = 1) {
   }
 
   const titleEl = document.querySelector(".hero-title");
-  if (titleEl) titleEl.textContent = hero.primaryTitle || "Título Destacado";
+  if (titleEl) titleEl.textContent = hero.display_title || hero.primaryTitle || "Título Destacado";
   const matchEl = document.querySelector(".hero-match");
   if (matchEl) matchEl.textContent = `${hero.match_pct || 98}% coincidencia`;
   const yearEl = document.querySelector(".hero-year");
@@ -452,7 +452,7 @@ function createCarouselElement(carouselData) {
   `;
 
   const track = sec.querySelector(".carousel-track");
-  const isTop10Row = carouselData.id === "trending";
+  const isTop10Row = carouselData.id === "top10_intl_movies" || carouselData.id === "trending";
   (carouselData.items || []).forEach((movie, idx) => {
     const rankNum = (isTop10Row && idx < 10) ? (idx + 1) : null;
     const card = createMovieCard(movie, false, rankNum);
@@ -477,8 +477,9 @@ function createMovieCard(movie, subtleEnter = false, rankNum = null) {
   const inList = STATE.myList.includes(movie.tconst);
   const isLiked = (STATE.userProfile.liked_tconsts || []).includes(movie.tconst);
   const genresDisplay = movie.genres_es || movie.genres || "";
+  const titleShown = movie.display_title || movie.primaryTitle;
   const banditVariant = (STATE.userProfile.active_bandit_arm === "actor_focus") ? 1 : 0;
-  const posterSrc = `${CONFIG.API_BASE}/api/poster/${movie.tconst}?title=${encodeURIComponent(movie.primaryTitle)}&year=${movie.startYear}&rating=${movie.bayesian_rating}&genres=${encodeURIComponent(genresDisplay)}&variant=${banditVariant}`;
+  const posterSrc = `${CONFIG.API_BASE}/api/poster/${movie.tconst}?title=${encodeURIComponent(titleShown)}&year=${movie.startYear}&rating=${movie.bayesian_rating}&genres=${encodeURIComponent(genresDisplay)}&variant=${banditVariant}`;
 
   const rankSvgHtml = rankNum !== null
     ? `<svg class="top10-rank-svg" viewBox="0 0 110 200" aria-hidden="true">
@@ -493,13 +494,13 @@ function createMovieCard(movie, subtleEnter = false, rankNum = null) {
 
   card.innerHTML = `
     ${rankSvgHtml}
-    <img class="poster-img" src="${posterSrc}" alt="${movie.primaryTitle}" loading="lazy" />
+    <img class="poster-img" src="${posterSrc}" alt="${titleShown}" loading="lazy" />
     <div class="card-resting-scrim">
-      <div class="card-resting-title">${movie.primaryTitle}</div>
+      <div class="card-resting-title">${titleShown}</div>
     </div>
     ${progressBarHtml}
     <div class="card-overlay">
-      <div class="card-title" title="${movie.primaryTitle}">${movie.primaryTitle}</div>
+      <div class="card-title" title="${titleShown}">${titleShown}</div>
       <div class="card-meta">
         <span class="bayes-score">★ ${movie.bayesian_rating}</span>
         <span>·</span>
@@ -975,7 +976,7 @@ async function openModal(movie, autoplayTrailer = false, surpriseReasons = null)
 
   const isTvGuess = movie.is_series || movie.titleType === "tvSeries" || movie.titleType === "tvMiniSeries";
   document.getElementById("modal-type-badge").textContent = isTvGuess ? "SERIE" : "PELÍCULA";
-  document.getElementById("modal-title").textContent = movie.primaryTitle;
+  document.getElementById("modal-title").textContent = movie.display_title || movie.primaryTitle;
   document.getElementById("modal-match").textContent = `${movie.match_pct || 96}% coincidencia`;
   document.getElementById("modal-bayes").textContent = `★ ${movie.bayesian_rating}`;
   document.getElementById("modal-year").textContent = movie.startYear || "2024";
@@ -1387,26 +1388,32 @@ async function loadBusinessSection() {
     }
     initHeadToHeadComparator(data.ranking);
 
-    // 4. Renderizar Cascada Poblacional (Waterfall Funnel)
+    // 4. Renderizar Cascada Poblacional (Waterfall Funnel con énfasis en Depuración 100% Internacional sin EE. UU.)
     const funnelContainer = document.getElementById("waterfall-funnel-container");
     funnelContainer.innerHTML = "";
     data.waterfall_funnel.forEach(step => {
+      const isIntlStep = step.etapa.includes("Internacional");
       const row = document.createElement("div");
       row.className = "funnel-step";
+      if (isIntlStep) {
+        row.style.borderLeft = "3px solid #38bdf8";
+        row.style.background = "#18222d";
+      }
       row.innerHTML = `
         <div>
-          <strong style="color: #fff;">${step.etapa}</strong>
-          <div style="color: #888; font-size: 11px;">${step.detalle}</div>
+          <strong style="color: ${isIntlStep ? '#38bdf8' : '#fff'};">${step.etapa}</strong>
+          <div style="color: #94a3b8; font-size: 11px;">${step.detalle}</div>
         </div>
         <div style="text-align: right;">
-          <span style="color: #e50914; font-weight: bold; font-size: 16px;">${step.filas.toLocaleString()}</span>
-          <div style="color: #bbb; font-size: 11px;">${step.pct_retenido}% del universo</div>
+          <span style="color: ${isIntlStep ? '#38bdf8' : '#f8fafc'}; font-weight: bold; font-size: 16px;">${step.filas.toLocaleString()}</span>
+          <div style="color: #8b949e; font-size: 11px;">${step.pct_retenido}% del universo</div>
         </div>
       `;
       funnelContainer.appendChild(row);
     });
 
-    // 5. Inicializar Optimizador Multi-País y Tabla Ordenable con Filtro en Vivo
+    // 5. Inicializar Sub-Navegación Minimalista de 4 Vistas, Optimizador CAPEX y Tabla Compacta
+    initBusinessSubNavigation();
     initPortfolioOptimizer();
     initSortableRankingTable(data.ranking);
 
@@ -1431,21 +1438,21 @@ async function updatePortfolioOptimizer() {
   try {
     const res = await fetch(`${CONFIG.API_BASE}/api/business/optimize-portfolio?budget_m=${budget}&strategy_mode=${encodeURIComponent(mode)}`);
     const data = await res.json();
-    const colors = ["#e50914", "#46d369", "#ffc107", "#00b4d8", "#9b5de5"];
+    const colors = ["#38bdf8", "#0284c7", "#f59e0b", "#64748b", "#475569"];
 
     strip.innerHTML = `
       <div class="portfolio-kpi-pill">
-        <div style="font-size:10.5px; color:#999;">Volumen Global Diversificado</div>
+        <div style="font-size:10.5px; color:#8b949e;">Volumen Internacional Diversificado</div>
         <strong style="font-size:16px; color:#fff;">~${data.total_producciones} títulos originales / licencias</strong>
       </div>
       <div class="portfolio-kpi-pill">
-        <div style="font-size:10.5px; color:#999;">Multiplicador vs. Filmar en Hollywood</div>
-        <strong style="font-size:16px; color:#46d369;">${data.multiplicador_volumen_vs_hollywood}x más catálogo</strong>
+        <div style="font-size:10.5px; color:#8b949e;">Multiplicador vs. Costo Hollywood</div>
+        <strong style="font-size:16px; color:#38bdf8;">${data.multiplicador_volumen_vs_hollywood}x más catálogo</strong>
         <span style="font-size:11px; color:#888;">(vs. ${data.hollywood_producciones_equivalentes} en EE.UU.)</span>
       </div>
       <div class="portfolio-kpi-pill">
-        <div style="font-size:10.5px; color:#999;">Retorno de Consumo Proyectado</div>
-        <strong style="font-size:16px; color:#ffc107;">~${Number(data.total_horas_proyectadas_m).toLocaleString()}M Horas Globales</strong>
+        <div style="font-size:10.5px; color:#8b949e;">Consumo Global Proyectado</div>
+        <strong style="font-size:16px; color:#f59e0b;">~${Number(data.total_horas_proyectadas_m).toLocaleString()}M Horas</strong>
       </div>
     `;
 
@@ -1464,13 +1471,14 @@ async function updatePortfolioOptimizer() {
           <strong style="font-size:12.5px; color:#fff;">${a.pais}</strong>
           <span style="font-size:12px; font-weight:800; color:${colors[i % colors.length]};">${a.pct_presupuesto}%</span>
         </div>
-        <div style="font-size:10px; color:#999; margin:3px 0 6px 0;">${a.rol_cartera}</div>
-        <div style="font-size:12px; color:#ddd;"><strong>USD ${a.usd_millones}M</strong> &rarr; ~${a.producciones_estimadas} títulos</div>
-        <div style="font-size:10.5px; color:#46d369; margin-top:2px;">+${a.horas_proyectadas_m.toLocaleString()}M horas est.</div>
+        <div style="font-size:10px; color:#94a3b8; margin:3px 0 6px 0;">${a.rol_cartera}</div>
+        <div style="font-size:12px; color:#e2e8f0;"><strong>USD ${a.usd_millones}M</strong> &rarr; ~${a.producciones_estimadas} títulos</div>
+        <div style="font-size:10.5px; color:#94a3b8; margin-top:2px;">+${a.horas_proyectadas_m.toLocaleString()}M horas est. (USD ${a.costo_unitario_tmdb_m}M/obra)</div>
       `;
       div.onclick = () => {
         const found = (STATE.businessDataCache?.ranking || []).find(r => r.codigo_pais === a.codigo_pais);
         if (found) {
+          switchBusinessSubView("overview");
           inspectCountryExecutiveCard(found);
           document.getElementById("country-inspector-card")?.scrollIntoView({ behavior: "smooth", block: "center" });
         }
@@ -1490,9 +1498,37 @@ function initPortfolioOptimizer() {
   updatePortfolioOptimizer();
 }
 
+function switchBusinessSubView(viewKey) {
+  document.querySelectorAll("#biz-subnav .biz-subnav-btn").forEach(btn => {
+    btn.classList.toggle("active", btn.dataset.bizview === viewKey);
+  });
+  document.querySelectorAll(".biz-view-pane").forEach(pane => {
+    const isTarget = pane.id === `biz-pane-${viewKey}`;
+    pane.classList.toggle("active", isTarget);
+    if (isTarget && typeof Plotly !== "undefined") {
+      setTimeout(() => {
+        pane.querySelectorAll(".js-plotly-plot").forEach(el => Plotly.Plots.resize(el));
+      }, 45);
+    }
+  });
+}
+
+function initBusinessSubNavigation() {
+  const nav = document.getElementById("biz-subnav");
+  if (!nav || nav.dataset.bound === "1") return;
+  nav.dataset.bound = "1";
+  nav.querySelectorAll(".biz-subnav-btn").forEach(btn => {
+    btn.onclick = () => switchBusinessSubView(btn.dataset.bizview);
+  });
+}
+
 function initSortableRankingTable(ranking) {
   const filterInput = document.getElementById("country-table-filter");
+  const tableEl = document.getElementById("exec-ranking-table");
+  const techBtn = document.getElementById("btn-toggle-tech-cols");
+  const allCountriesBtn = document.getElementById("btn-toggle-all-countries");
   const headers = document.querySelectorAll("#exec-ranking-table th.sortable");
+  STATE.showAllCountries = Boolean(STATE.showAllCountries);
 
   const getFilteredAndSorted = () => {
     const q = (filterInput?.value || "").trim().toLowerCase();
@@ -1507,6 +1543,37 @@ function initSortableRankingTable(ranking) {
     });
   };
 
+  const refreshTable = () => {
+    const allSorted = getFilteredAndSorted();
+    const hasQuery = Boolean((filterInput?.value || "").trim());
+    const visibleRows = (STATE.showAllCountries || hasQuery) ? allSorted : allSorted.slice(0, 12);
+    renderRankingTableRows(visibleRows);
+    if (allCountriesBtn) {
+      if (hasQuery || allSorted.length <= 12) {
+        allCountriesBtn.style.display = "none";
+      } else {
+        allCountriesBtn.style.display = "inline-block";
+        allCountriesBtn.textContent = STATE.showAllCountries
+          ? "Mostrar Top 12 mercados principales"
+          : `Mostrar los ${allSorted.length} mercados auditados`;
+      }
+    }
+  };
+
+  if (techBtn && tableEl) {
+    techBtn.onclick = () => {
+      const showing = tableEl.classList.toggle("show-tech-cols");
+      techBtn.textContent = showing ? "− Ocultar columnas técnicas" : "+ Columnas técnicas";
+    };
+  }
+
+  if (allCountriesBtn) {
+    allCountriesBtn.onclick = () => {
+      STATE.showAllCountries = !STATE.showAllCountries;
+      refreshTable();
+    };
+  }
+
   headers.forEach(th => {
     th.onclick = () => {
       const clickedKey = th.dataset.sort;
@@ -1514,19 +1581,18 @@ function initSortableRankingTable(ranking) {
         STATE.tableSortAsc = !STATE.tableSortAsc;
       } else {
         STATE.tableSortKey = clickedKey;
-        // Para costo TMDB conviene primer clic ascendente (más económico primero), resto descendente
         STATE.tableSortAsc = (clickedKey === "median_budget_usd_m" || clickedKey === "pais");
       }
       headers.forEach(h => h.classList.remove("active-sort"));
       th.classList.add("active-sort");
-      renderRankingTableRows(getFilteredAndSorted());
+      refreshTable();
     };
   });
 
   if (filterInput) {
-    filterInput.oninput = () => renderRankingTableRows(getFilteredAndSorted());
+    filterInput.oninput = () => refreshTable();
   }
-  renderRankingTableRows(getFilteredAndSorted());
+  refreshTable();
 }
 
 function renderRankingTableRows(rows) {
@@ -1547,12 +1613,12 @@ function renderRankingTableRows(rows) {
     tr.innerHTML = `
       <td style="color:#888; font-weight:bold;">${idx + 1}</td>
       <td><strong>${c.pais}</strong></td>
-      <td><strong style="color:#fff; background:#262626; padding:2px 8px; border-radius:4px;">${c.potential_score}/100</strong></td>
-      <td><strong style="color:#9ad1ff;">${c.bias_adjusted_score}/100</strong> <span style="font-size:10.5px; color:#888;">(${c.selection_bias_multiplier}x)</span></td>
-      <td><strong style="color:#ddd;">USD ${c.median_budget_usd_m}M</strong></td>
-      <td><strong style="color: #46d369;">★ ${c.rating_bayesiano_medio}</strong> (${c.rating_lift > 0 ? '+' : ''}${c.rating_lift})</td>
-      <td>${c.promedio_regiones} (${c.reach_lift > 0 ? '+' : ''}${c.reach_lift})</td>
-      <td><span style="color:#ffc107; font-weight:bold;">${c.multiplicador_doblaje}x</span></td>
+      <td><strong style="color:#fff; background:#222; padding:2px 8px; border-radius:4px;">${c.potential_score}/100</strong></td>
+      <td class="tech-col"><strong style="color:#38bdf8;">${c.bias_adjusted_score}/100</strong> <span style="font-size:10.5px; color:#888;">(${c.selection_bias_multiplier}x)</span></td>
+      <td><strong style="color:#e2e8f0;">USD ${c.median_budget_usd_m}M</strong></td>
+      <td><strong style="color: #f8fafc;">★ ${c.rating_bayesiano_medio}</strong> <span style="color:#888; font-size:11px;">(${c.rating_lift > 0 ? '+' : ''}${c.rating_lift})</span></td>
+      <td class="tech-col">${c.promedio_regiones} (${c.reach_lift > 0 ? '+' : ''}${c.reach_lift})</td>
+      <td class="tech-col"><span style="color:#f59e0b; font-weight:bold;">${c.multiplicador_doblaje}x</span></td>
       <td><strong>${c.millones_horas_netflix} M</strong></td>
       <td><span class="badge-strategy ${strategyClass}">${c.estrategia_netflix}</span></td>
     `;
@@ -1606,11 +1672,12 @@ async function inspectCountryExecutiveCard(countryRow) {
     (data.titles || []).slice(0, 6).forEach(m => {
       const div = document.createElement("div");
       div.className = "insp-mini-card";
-      div.title = `${m.primaryTitle} (★ ${m.bayesian_rating})`;
-      const posterSrc = `${CONFIG.API_BASE}/api/poster/${m.tconst}?title=${encodeURIComponent(m.primaryTitle)}&year=${m.startYear}&rating=${m.bayesian_rating}`;
+      const titleMini = m.display_title || m.primaryTitle;
+      div.title = `${titleMini} (★ ${m.bayesian_rating})`;
+      const posterSrc = `${CONFIG.API_BASE}/api/poster/${m.tconst}?title=${encodeURIComponent(titleMini)}&year=${m.startYear}&rating=${m.bayesian_rating}`;
       div.innerHTML = `
-        <img src="${posterSrc}" alt="${m.primaryTitle}" loading="lazy" />
-        <div class="insp-mini-title">${m.primaryTitle}</div>
+        <img src="${posterSrc}" alt="${titleMini}" loading="lazy" />
+        <div class="insp-mini-title">${titleMini}</div>
       `;
       div.onclick = () => openModal(m, false);
       miniContainer.appendChild(div);

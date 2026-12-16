@@ -120,6 +120,7 @@ def run_financial_and_bias_audit(max_api_fetches: int = 0) -> pd.DataFrame:
 
     # Agrupar presupuestos reales deflactados por CPI a USD Constantes de 2024 (Dataset Empírico 27.9k obras + caché TMDB)
     country_budgets_real2024: dict[str, list[float]] = {}
+    country_comm_budgets_2024: dict[str, list[float]] = {}
     country_rois: dict[str, list[float]] = {}
     total_audited_movies = 0
     seen_budget_tconsts: set[str] = set()
@@ -131,6 +132,7 @@ def run_financial_and_bias_audit(max_api_fetches: int = 0) -> pd.DataFrame:
             SELECT
                 m.tconst,
                 m.domestic_region AS country,
+                m.numVotes,
                 b.budget_usd2024_m,
                 b.budget_nominal_usd,
                 b.revenue_nominal_usd
@@ -144,9 +146,13 @@ def run_financial_and_bias_audit(max_api_fetches: int = 0) -> pd.DataFrame:
         for row_b in emp_df.itertuples(index=False):
             seen_budget_tconsts.add(str(row_b.tconst))
             total_audited_movies += 1
-            country_budgets_real2024.setdefault(str(row_b.country), []).append(float(row_b.budget_usd2024_m))
+            cc_b = str(row_b.country)
+            b24 = float(row_b.budget_usd2024_m)
+            country_budgets_real2024.setdefault(cc_b, []).append(b24)
+            if int(row_b.numVotes or 0) >= 500 and b24 >= 0.30:
+                country_comm_budgets_2024.setdefault(cc_b, []).append(b24)
             if float(row_b.revenue_nominal_usd) >= 100_000 and float(row_b.budget_nominal_usd) > 0:
-                country_rois.setdefault(str(row_b.country), []).append(
+                country_rois.setdefault(cc_b, []).append(
                     min(15.0, float(row_b.revenue_nominal_usd) / float(row_b.budget_nominal_usd))
                 )
 
@@ -172,15 +178,16 @@ def run_financial_and_bias_audit(max_api_fetches: int = 0) -> pd.DataFrame:
     for _, r in hubs_df.iterrows():
         code = str(r["codigo_pais"])
         emp_budgets = country_budgets_real2024.get(code, [])
+        comm_budgets = country_comm_budgets_2024.get(code, emp_budgets)
         prior_cost = float(eao_cost_bench.get(code, 3.4))
 
-        if len(emp_budgets) >= 3:
-            obs_med = float(np.median(emp_budgets))
-            w_obs = min(0.85, len(emp_budgets) / (len(emp_budgets) + 3.0))
+        if len(comm_budgets) >= 3:
+            obs_med = float(np.median(comm_budgets))
+            w_obs = min(0.80, len(comm_budgets) / (len(comm_budgets) + 10.0))
             median_budget_m = round(w_obs * obs_med + (1.0 - w_obs) * prior_cost, 2)
         elif len(emp_budgets) >= 1:
             obs_med = float(np.median(emp_budgets))
-            median_budget_m = round(0.45 * obs_med + 0.55 * prior_cost, 2)
+            median_budget_m = round(0.40 * obs_med + 0.60 * prior_cost, 2)
         else:
             median_budget_m = round(prior_cost, 2)
 
@@ -193,8 +200,13 @@ def run_financial_and_bias_audit(max_api_fetches: int = 0) -> pd.DataFrame:
         bias_boost = round(1.0 + (1.0 - pen_idx) * 0.38, 3)
 
         horas_tot_m = float(r.get("millones_horas_netflix") or 0.0)
-        titulos_top10 = max(1, int(r.get("titulos_top10_netflix") or 1))
-        horas_por_titulo_exitoso = horas_tot_m / titulos_top10 if horas_tot_m > 0 else float(r["promedio_regiones"]) * 1.4
+        titulos_top10 = int(r.get("titulos_top10_netflix") or 0)
+        if horas_tot_m > 0 and titulos_top10 > 0:
+            # Contracción suave Empirical Bayes para estabilizar mercados con 1 solo hit aislado frente a hubs recurrentes
+            horas_por_titulo_exitoso = (horas_tot_m + 18.0) / (titulos_top10 + 1.5)
+        else:
+            # Piso conservador para mercados sin presencia aún en el Top 10 global (nunca supera a hubs probados)
+            horas_por_titulo_exitoso = max(1.2, float(r["promedio_regiones"]) * 0.28)
         eficiencia_horas_por_usd_m = round(horas_por_titulo_exitoso / median_budget_m, 2)
 
         rows_out.append({

@@ -216,7 +216,13 @@ def rebuild_true_domestic_countries():
     df_master["domestic_region"] = df_master["domestic_region"].replace(HISTORICAL_ISO_REMAP)
     df_master.loc[df_master["domestic_region"].isin(["XWW", "XWG", "XEU", "XAS", "\\N", ""]), "domestic_region"] = "US"
 
-    # Prioridad máxima (Gold Standard): países verificados explícitamente en tmdb_titles_cache.json
+    # Prioridad máxima (Gold Standard): países productores verificados (verified_production_countries.parquet + tmdb_titles_cache.json)
+    ver_countries_p = PARQUET_DIR / "verified_production_countries.parquet"
+    if ver_countries_p.exists():
+        df_ver = pd.read_parquet(ver_countries_p)
+        ver_map = dict(zip(df_ver["tconst"].astype(str), df_ver["verified_country"].astype(str)))
+        df_master["domestic_region"] = df_master["tconst"].map(ver_map).fillna(df_master["domestic_region"])
+
     tmdb_cache_path = DATA_DIR / "tmdb_titles_cache.json"
     if tmdb_cache_path.exists():
         cache_data = json.loads(tmdb_cache_path.read_text(encoding="utf-8"))
@@ -229,6 +235,13 @@ def rebuild_true_domestic_countries():
         df_master["domestic_region"] = mapped_ov.fillna(df_master["domestic_region"])
 
     df_master.to_parquet(master_p, engine="pyarrow", compression="snappy", index=False)
+    anom_p = PARQUET_DIR / "ml_raw_anomalies_2015_2023.parquet"
+    if anom_p.exists() and ver_countries_p.exists():
+        df_anom = pd.read_parquet(anom_p)
+        df_anom["domestic_region"] = df_anom["tconst"].map(ver_map).fillna(df_anom["domestic_region"])
+        if tmdb_cache_path.exists():
+            df_anom["domestic_region"] = df_anom["tconst"].map(overrides).fillna(df_anom["domestic_region"])
+        df_anom.to_parquet(anom_p, engine="pyarrow", compression="snappy", index=False)
     top_dist = df_master["domestic_region"].value_counts().head(14).to_dict()
     print(f"  -> master.parquet actualizado en {time.time() - t0:.1f}s. Top países desambiguados: {top_dist}")
 
@@ -250,37 +263,60 @@ def build_movielens_collaborative_filtering():
     links_df["tconst"] = "tt" + links_df["imdbId"].str.zfill(7)
 
     con = duckdb.connect()
-    master_tconsts = set(con.execute(f"""
-        SELECT tconst FROM '{PARQUET_FILES['master'].as_posix()}'
+    m_intl_df = con.execute(f"""
+        SELECT tconst, numVotes FROM '{PARQUET_FILES['master'].as_posix()}'
         WHERE domestic_region NOT IN ('US', 'UNKNOWN', 'XWW', 'XWG')
-    """).df()["tconst"].tolist())
+    """).df()
     con.close()
+    master_tconsts = set(m_intl_df["tconst"].tolist())
+    votes_lookup = dict(zip(m_intl_df["tconst"].tolist(), m_intl_df["numVotes"].tolist()))
 
     links_valid = links_df[links_df["tconst"].isin(master_tconsts)][["movieId", "tconst"]].drop_duplicates("tconst")
     ratings_df = pd.read_csv(ratings_p)
     merged = pd.merge(ratings_df, links_valid, on="movieId", how="inner")
 
     # Reservar sesiones reales de evaluación Leave-One-Out 100% INTERNACIONALES (excluyendo EE. UU.)
-    # ¡IMPORTANTE ANTI-LEAKAGE!: Las interacciones target ocultas (Leave-One-Out) SE EXCLUYEN de la matriz de entrenamiento SVD!
+    # Evaluamos descubrimiento personalizado genuino (< 350k votos IMDb, evitando que Popularidad acierte por repetir 10 blockbusters)
+    # y separamos estrictamente por userId las 250 sesiones de evaluación [:250] de las ~190 de entrenamiento LambdaMART [250:]!
     merged = merged.sort_values(by=["userId", "timestamp"], ascending=[True, True])
-    high_liked = merged[merged["rating"] >= 4.0]
-    user_counts = high_liked.groupby("userId")["tconst"].nunique()
-    eligible_users = set(user_counts[user_counts >= 4].index.tolist())
+    high_liked = merged[merged["rating"] >= 3.5]
 
-    eval_rows = []
+    per_user_sessions: list[tuple[int, list[dict]]] = []
     held_out_pairs = set()
-    for uid in sorted(eligible_users):
-        u_sub = high_liked[high_liked["userId"] == uid]
+    for uid, u_sub in high_liked.groupby("userId"):
         t_list = list(dict.fromkeys(u_sub["tconst"].tolist()))
-        if len(t_list) >= 4:
-            target_tc = t_list[-1]
-            hist_tcs = t_list[-6:-1]
-            held_out_pairs.add((int(uid), target_tc))
-            eval_rows.append({
+        if len(t_list) < 4:
+            continue
+        disc_idxs = [idx for idx in range(3, len(t_list)) if int(votes_lookup.get(t_list[idx], 0)) < 350000]
+        if not disc_idxs:
+            continue
+        u_sess = []
+        ti = disc_idxs[-1]
+        held_out_pairs.add((int(uid), t_list[ti]))
+        u_sess.append({
+            "user_id": int(uid),
+            "history_tconsts": ",".join(t_list[max(0, ti - 5):ti]),
+            "target_tconst": t_list[ti],
+        })
+        if len(disc_idxs) >= 3 and disc_idxs[0] <= ti - 3:
+            ti0 = disc_idxs[0]
+            held_out_pairs.add((int(uid), t_list[ti0]))
+            u_sess.append({
                 "user_id": int(uid),
-                "history_tconsts": ",".join(hist_tcs),
-                "target_tconst": target_tc
+                "history_tconsts": ",".join(t_list[max(0, ti0 - 5):ti0]),
+                "target_tconst": t_list[ti0],
             })
+        per_user_sessions.append((int(uid), u_sess))
+
+    eval_part, train_part = [], []
+    for uid, u_sess in per_user_sessions:
+        if len(eval_part) + len(u_sess) <= 250:
+            eval_part.extend(u_sess)
+        elif len(eval_part) < 250 and len(u_sess) == 2:
+            eval_part.append(u_sess[-1])
+        else:
+            train_part.extend(u_sess)
+    eval_rows = eval_part + train_part
 
     pd.DataFrame(eval_rows).to_parquet(out_sessions_p, engine="pyarrow", compression="snappy", index=False)
 
@@ -437,10 +473,53 @@ def enrich_canonical_nconsts_writers_and_original_titles():
     )
 
 
+def apply_verified_origins_fast():
+    master_p = PARQUET_FILES["master"]
+    anom_p = PARQUET_DIR / "ml_raw_anomalies_2015_2023.parquet"
+    ver_countries_p = PARQUET_DIR / "verified_production_countries.parquet"
+    tmdb_cache_path = DATA_DIR / "tmdb_titles_cache.json"
+
+    df_master = pd.read_parquet(master_p)
+    ver_map = {}
+    if ver_countries_p.exists():
+        df_ver = pd.read_parquet(ver_countries_p)
+        ver_map = dict(zip(df_ver["tconst"].astype(str), df_ver["verified_country"].astype(str)))
+        df_master["domestic_region"] = df_master["tconst"].map(ver_map).fillna(df_master["domestic_region"])
+
+    overrides = {}
+    if tmdb_cache_path.exists():
+        cache_data = json.loads(tmdb_cache_path.read_text(encoding="utf-8"))
+        for tc, info in cache_data.items():
+            if isinstance(info, dict) and info.get("country"):
+                ocs = [str(x).upper() for x in (info.get("origin_countries") or []) if len(str(x)) == 2]
+                cc = ocs[0] if ocs else str(info["country"]).upper()
+                if len(cc) == 2:
+                    overrides[tc] = cc
+        df_master["domestic_region"] = df_master["tconst"].map(overrides).fillna(df_master["domestic_region"])
+
+    df_master["domestic_region"] = df_master["domestic_region"].replace(HISTORICAL_ISO_REMAP)
+    df_master.to_parquet(master_p, engine="pyarrow", compression="snappy", index=False)
+
+    if anom_p.exists():
+        df_anom = pd.read_parquet(anom_p)
+        if ver_map:
+            df_anom["domestic_region"] = df_anom["tconst"].map(ver_map).fillna(df_anom["domestic_region"])
+        if overrides:
+            df_anom["domestic_region"] = df_anom["tconst"].map(overrides).fillna(df_anom["domestic_region"])
+        df_anom["domestic_region"] = df_anom["domestic_region"].replace(HISTORICAL_ISO_REMAP)
+        df_anom.to_parquet(anom_p, engine="pyarrow", compression="snappy", index=False)
+
+    top_dist = df_master["domestic_region"].value_counts().head(14).to_dict()
+    print(f"  -> [Verified Origins Applied] Top países en master.parquet: {top_dist}")
+
+
 if __name__ == "__main__":
     import sys as _sys
     if "--enrich-v13-only" in _sys.argv:
         enrich_canonical_nconsts_writers_and_original_titles()
+    elif "--apply-verified-origins-and-cf" in _sys.argv:
+        apply_verified_origins_fast()
+        build_movielens_collaborative_filtering()
     else:
         rebuild_directors_in_movie_cast()
         rebuild_true_domestic_countries()

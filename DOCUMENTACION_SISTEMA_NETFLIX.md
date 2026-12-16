@@ -1,6 +1,6 @@
-# 🎬 Guía Sencilla y Completa del Proyecto: Netflix International Analytics (`v14.0`)
+# 🎬 Guía Sencilla y Completa del Proyecto: Netflix International Analytics (`v14.1`)
 
-Este documento explica **de principio a fin y en palabras simples** cómo está armado todo el proyecto, qué hace cada archivo, cómo funcionan sus modelos de Machine Learning `v14.0` (**`100% Internacional sin EE. UU.` + Dataset de `27.887` Presupuestos Reales CPI-2024 + `5-Fold CV` + IDs canónicos `nconst` con Guionistas + `IPSW` + `Empirical Bayes LCB` + `Isotonic TreeSHAP`**), su recomendador internacional (**`42.280` obras no-US con Proyección Colaborativa al `100%` y `LightGBM LambdaMART`**), y su **interfaz minimalista centrada en los títulos**.
+Este documento explica **de principio a fin y en palabras simples** cómo está armado todo el proyecto, qué hace cada archivo, cómo funcionan sus modelos de Machine Learning `v14.1` (**`100% Internacional sin EE. UU.` + `99.425` Orígenes Verificados + Dataset de `27.899` Presupuestos Reales CPI-2024 + `5-Fold CV` + IDs canónicos `nconst` con Guionistas + `IPSW` + Cotas de Fréchet-Kolmogorov + `Empirical Bayes LCB`**), su recomendador internacional (**`39.608` obras no-US con Proyección Colaborativa al `100%` y `LightGBM LambdaMART`**), y su **interfaz minimalista centrada en títulos internacionales e Inversión Global en 4 sub-vistas**.
 
 > 📐 **¿Buscás el detalle matemático profundo, el dataset empírico de presupuestos reales, fórmulas, `5-Fold Stratified CV`, `Walk-Forward`, tablas comparativas `XGBoost` vs. `LightGBM` vs. `Random Forest` vs. `Regresión Logística`, anonimización `Country-Blind`, `TreeSHAP` y curvas `PR-AUC`?** Consultá **[`MODELOS_IA_Y_METRICAS_DETALLADAS.md`](MODELOS_IA_Y_METRICAS_DETALLADAS.md)**.
 > 📊 **¿Buscás el Análisis Exploratorio de Datos (EDA) exhaustivo (cascada poblacional, presupuestos reales CPI-2024, cuantiles `p1..p99`, leyes de potencia Pareto, taxonomía de faltantes `MCAR/MAR/MNAR`, colisiones de homónimos y catálogo de figuras *Storytelling with Data* a 300 DPI)?** Consultá **[`DOCUMENTACION_EDA_EXHAUSTIVO.md`](DOCUMENTACION_EDA_EXHAUSTIVO.md)**.
@@ -10,8 +10,8 @@ Este documento explica **de principio a fin y en palabras simples** cómo está 
 ## 1. ¿Cuál es el objetivo del proyecto? (En pocas palabras)
 
 Netflix enfrenta dos grandes decisiones estratégicas fuera de Hollywood:
-1. **Negocio e Inversión Internacional con Presupuestos Reales Verificados:** Producir en EE. UU. cuesta una mediana de **USD 22 millones** (en dólares constantes de 2024) y el mercado doméstico estadounidense ya está saturado. Excluyendo el catálogo estadounidense del modelado predictivo e integrando **`27.887` presupuestos reales de producción** (`Wikidata SPARQL`, `TMDB API` y dumps públicos `TMDB-IMDb` deflactados por inflación `CPI-U 2024`), decidimos con evidencia empírica **en qué país abierto abrir el próximo estudio propio** (*Escenario A*), **dónde co-producir en mercados maduros**, **dónde adquirir licencias económicas de "Joyas Low-Cost"** (`< USD 5M`, *Escenario B*), **qué mercados están restringidos regulatoriamente** (China continental, Rusia o Irán) y **cuánto aporta causalmente localizar una obra a varios idiomas** aislando la fama previa del director.
-2. **Producto e Inteligencia Artificial Híbrida 100% Internacional (Sin EE. UU.):** Sobre un universo activo de **`42.280` películas y series internacionales** (`0` obras de EE. UU.) y una red de **`49.128` actores internacionales**, construimos una **plataforma web estilo Netflix** que fusiona **Filtrado Colaborativo de Usuarios Humanos Reales (`MovieLens`, 64 dimensiones proyectadas al 100% desde `4.272` películas internacionales)** + **Dual TF-IDF L2** + **Embeddings Semánticos (`SVD 96d`)** + **Re-Ranking `LightGBM LambdaMART`** y recuerda tus perfiles en `SQLite`.
+1. **Negocio e Inversión Internacional con Presupuestos Reales Verificados y Absorción Industrial CAPEX:** Producir en EE. UU. cuesta una mediana de **USD 22 millones** (en dólares constantes de 2024) y el mercado doméstico estadounidense ya está saturado. Excluyendo el catálogo estadounidense (incluidas ~`8.000` obras de Hollywood camufladas por doblaje en `title.akas`) e integrando **`27.899` presupuestos reales de producción** (`Wikidata SPARQL`, `TMDB API` y dumps públicos `TMDB-IMDb` deflactados por inflación `CPI-U 2024`), decidimos con evidencia empírica **en qué país abierto abrir el próximo estudio propio** (*Escenario A*: ej. Corea del Sur, España), **dónde co-producir en mercados maduros**, **dónde adquirir licencias económicas de "Joyas Low-Cost"** (`< USD 5M`, *Escenario B*) respetando la capacidad física de absorción industrial de cada país, **qué mercados están restringidos regulatoriamente** (`CN`, `RU`, `IR`) y **cuánto aporta causalmente localizar una obra a varios idiomas**.
+2. **Producto e Inteligencia Artificial Híbrida 100% Internacional (Sin EE. UU.):** Sobre un universo activo verificado de **`39.608` películas y series internacionales** (`0` obras de EE. UU.), un carrusel numerado **`Top 10 Películas Internacionales Más Exitosas`** (*El viaje de Chihiro*, *Ciudad de Dios*, *La vida es bella*, *Parásitos*, *El secreto de sus ojos*, etc.) y una red de **`45.356` actores internacionales**, construimos una **plataforma web estilo Netflix** que fusiona **Filtrado Colaborativo de Usuarios Humanos Reales (`MovieLens`, 64 dimensiones proyectadas al 100% desde `1.776` películas internacionales puras)** + **Dual TF-IDF L2** + **Embeddings Semánticos (`SVD 96d`)** + **Re-Ranking `LightGBM LambdaMART`** y recuerda tus perfiles en `SQLite`.
 
 ---
 
@@ -57,41 +57,42 @@ Netflix/
 
 ## 3. Rigor de Datos, Presupuestos Reales, Geopolítica y Econometría Causal
 
-### A. País Productor Verdadero (Sin Sesgo Alfabético ni `XWW`) y Dataset de `27.887` Presupuestos Reales
-* Nuestro motor de desambiguación cruza `originalTitle`, idioma original y caché verificada, dejando **`0` códigos `XWW`** y **`99,14%` de directores canónicos (`131.743` obras)** en `catalogo_internacional_master.parquet`.
-* **Fin del presupuesto inventado (`src/fetch_empirical_budgets.py`):** Consolidamos **`27.887` presupuestos de producción reales verificados** desde **Wikidata SPARQL (`P2130`)**, **TMDB Official REST API** y **HuggingFace Open TMDB-IMDb Parquet Dumps**, con conversión multi-moneda explícita y deflactación a **USD constantes de 2024 (`US BLS CPI-U`)**. Esto eleva la muestra financiera auditada en `audit_budgets_and_bias.py` de `253` a **`7.731` películas internacionales reales ($\ge \text{USD } 100\text{k}$)** y aporta **`3.451` presupuestos reales verificados** directamente al corpus ML `2015–2023`.
+### A. País Productor Verdadero (`99.425` Orígenes Oficiales, Sin `XWW` ni Hollywood Camuflado) y `27.899` Presupuestos Reales
+* Nuestro motor de desambiguación cruza `99.425` países productores oficiales verificados (`verified_production_countries.parquet` + `4.539` títulos oficiales TMDB API en español), `originalTitle` e idioma original, dejando **`0` códigos `XWW`**, **`0` películas o series estadounidenses camufladas** y **`99,14%` de directores canónicos (`131.743` obras)** en `catalogo_internacional_master.parquet` (`83.836` obras no-US documentadas en el Paso 5 de la Cascada Waterfall).
+* **Fin del presupuesto inventado (`src/fetch_empirical_budgets.py`):** Consolidamos **`27.899` presupuestos de producción reales verificados** desde **Wikidata SPARQL (`P2130`)**, **TMDB Official REST API** y **HuggingFace Open TMDB-IMDb Parquet Dumps**, con conversión multi-moneda explícita y deflactación a **USD constantes de 2024 (`US BLS CPI-U`)**. Esto audita **`5.820` películas internacionales comerciales genuinas ($\ge \text{USD } 100\text{k}$)** en `57` mercados (corrigiendo el costo mediano de India a **`USD 4,21M`**, Corea del Sur **`USD 9,29M`**, Japón **`USD 6,51M`**, España **`USD 5,67M`**) y aporta **`2.666` presupuestos reales verificados** directamente al corpus ML `2015–2023`.
 
-### B. Realismo Geopolítico y Paridad de Costos (`stage4_hubs_decision.py` & `business_service.py`)
+### B. Realismo Geopolítico, Paridad de Costos y Absorción Industrial CAPEX (`stage4_hubs_decision.py` & `business_service.py`)
 * **Control Regulatorio SVOD:** Jurisdicciones bloqueadas o sancionadas (**China `CN`, Rusia `RU`, Irán `IR`**) se clasifican explícitamente como *Mercado Restringido* y quedan **excluidas del Optimizador de CAPEX**.
-* **Co-Producción Madura vs. Joya Low-Cost:** Mercados maduros se distinguen de *Joyas Escondidas Low-Cost* genuinas (`< USD 5M` constantes de 2024, como **Rumania `USD 1,69M`, Chile `USD 1,57M`, Serbia `USD 3,69M`, República Checa o Tailandia**).
+* **Escala Industrial Mínima y Topes de Absorción CAPEX:** Un *Tier 1 Global Hub* exige escala industrial comprobada y tracción real en Netflix Top 10 (evitando proponer estudios permanentes en micro-mercados como Islandia), y el optimizador CAPEX limita cada asignación a la capacidad anual real de absorción industrial de cada país (`~11%` de su volumen decenal) con rendimientos marginales decrecientes.
 
 ### C. Inferencia Causal Pre-Tratamiento y Sensibilidad 2021–2024 (`causal_and_genre_analytics.py`)
-* Emparejando obras localizadas ($\ge 4$ idiomas) vs. no localizadas únicamente sobre variables **anteriores al estreno**, aislamos **`+15,71 regiones extra` de efecto causal puro (`t = 36,83`, `p < 0,0001`)**, con estabilidad **`Spearman ρ = 0,923`** en `2021–2024`.
+* Emparejando obras localizadas ($\ge 4$ idiomas) vs. no localizadas únicamente sobre variables **anteriores al estreno**, aislamos **`+12,25 regiones extra` de efecto causal puro (`t = 46,91`, `p < 0,0001`)**, con estabilidad **`Spearman ρ = 0,934`** en `2021–2024`.
 
 ---
 
-## 4. Cómo Funciona la IA Recomendadora Híbrida `v14.0` (`100% Internacional sin EE. UU.`)
+## 4. Cómo Funciona la IA Recomendadora Híbrida `v14.1` (`100% Internacional sin EE. UU.`)
 
-1. **Catálogo 100% Internacional (`42.280` obras, `0` EE. UU.) + Proyección Colaborativa `100%` + `LambdaMART`:**
-   * Excluimos por completo las producciones estadounidenses tanto de los ítems recomendables como de los historiales de sesión MovieLens y de la API web (`Hero`, carruseles, *moods*, scroll infinito y buscador).
-   * Los factores colaborativos humanos `SVD 64d` de **`4.272` películas internacionales de MovieLens** se proyectan por `k-NN` semántico a las **`42.280` películas y series internacionales**, combinados con decaimiento temporal exponencial ($e^{-\lambda \Delta t}$) y re-ranking **`LightGBM LambdaMART`** entrenado sobre `172` sesiones humanas disjuntas.
-2. **Evaluación *Leave-One-Out* Temporal sobre 400 Usuarios Humanos Reales (`4.272` películas internacionales @ `K=10`):**
-   * **Popularidad Global Internacional:** `Recall@10 = 1,75%` | `NDCG@10 = 0,0061` | `Cobertura = 0,28%`
-   * **Solo Géneros:** `Recall@10 = 2,00%` | `NDCG@10 = 0,0092` | `Cobertura = 21,44%`
-   * **Solo Contenido + Grafo Actores 2-Hop:** `Recall@10 = 3,75%` | `NDCG@10 = 0,0197` | `Cobertura = 27,32%`
-   * **Híbrido Completo `v14.0` (Internacional + CF 100% + LambdaMART + Grafo):** **`Recall@10 = 6,25%` (`3,57x` vs. Popularidad y `3,13x` vs. Géneros)**, **`NDCG@10 = 0,0366` (`6,0x` vs. Popularidad)**, **`Recall@100 = 27,50%`** y **`93,7x` más cobertura** que Popularidad (`26,24%`).
+1. **Catálogo 100% Internacional (`39.608` obras, `0` EE. UU.) + Proyección Colaborativa `100%` + `LambdaMART`:**
+   * Excluimos por completo las producciones estadounidenses tanto de los ítems recomendables como de los historiales de sesión MovieLens y de toda la API web (`Hero`, `Top 10 Películas Internacionales Más Exitosas`, carruseles, scroll infinito, Mi Lista y buscador bilingüe).
+   * Los factores colaborativos humanos `SVD 64d` de **`1.776` películas internacionales puras de MovieLens** se proyectan por `k-NN` semántico a las **`39.608` películas y series internacionales**, combinados con decaimiento temporal exponencial ($e^{-\lambda \Delta t}$) y re-ranking **`LightGBM LambdaMART`** entrenado sobre `190` sesiones humanas disjuntas.
+2. **Evaluación *Leave-One-Out* Temporal sobre 250 Usuarios Humanos Reales (`1.776` películas internacionales @ `K=10`):**
+   * **Popularidad Global Internacional:** `Recall@10 = 0,80%` | `NDCG@10 = 0,0024`
+   * **Solo Géneros:** `Recall@10 = 3,20%` | `NDCG@10 = 0,0200`
+   * **Solo Contenido + Grafo Actores 2-Hop:** `Recall@10 = 6,80%` | `NDCG@10 = 0,0366`
+   * **Híbrido Completo `v14.1` (Internacional + CF 100% + LambdaMART + Grafo):** **`Recall@10 = 12,80%` (`16,0x` vs. Popularidad y `4,0x` vs. Géneros)**, **`NDCG@10 = 0,0782`**, **`Recall@100 = 33,60%`** y **`Cobertura = 34,40%`**.
 
 ---
 
-## 5. Pipeline Dual de Machine Learning `v14.0` (`Sin EE. UU.` + `Presupuestos Reales` + `Country-Blind`)
+## 5. Pipeline Dual de Machine Learning `v14.1` (`Sin EE. UU.` + `Presupuestos Reales` + `Country-Blind`)
 
 1. **Predicción Ex-Ante Sin Fuga sobre Producciones Internacionales (`src/investment_ml_model.py`):**
-   * **Corpus 100% Internacional (`36.105` obras `2015–2023`, `123` países, `0` EE. UU.):** Particionado estratificadamente en `25.273` `Train` (`70%`), `5.416` `Validation` (`15%`) y `5.416` `Test` (`15%`), con corrección de supervivencia **`IPSW`** (`300.185` obras en Etapa-0).
-   * **Presupuestos Reales CPI-2024 sin Constantes Inventadas:** Utiliza el presupuesto real verificado de `empirical_movie_budgets.parquet` (`3.451` obras; `2.397` en `Train`) y ajusta exclusivamente en `Train` un regresor empírico `Ridge` *Country-Blind* sobre esos `2.397` presupuestos reales para obras sin presupuesto divulgado o series de TV (cero fuga por indicador de faltante).
-   * **Talento Canónico `nconst` + Guionistas (`writers`):** Rescata **`2.995` proyectos internacionales con director debutante** (`1 de cada 4`).
-   * **Campeones Unificados + `Isotonic OOF` + `Empirical Bayes LCB`:** `XGBoost` en Éxito (`5-Fold = 0,5195 ± 0,0122`, `Val PR-AUC = 0,5567`, `Test PR-AUC = 0,4836`) y `LightGBM` en Internacionalización (`5-Fold = 0,8135 ± 0,0042`, `Val PR-AUC = 0,8211`, **`Test PR-AUC = 0,8062`**), mejor generalización a países nuevos (`GroupKFold PR-AUC = 0,4859` vs `0,4836`, `-10,6%` brecha de sobreajuste) y ranking de inversión por país con **`Spearman ρ = 0,674`** frente a éxitos reales en `Test`.
-2. **Interfaz Minimalista Centrada en Títulos (`web/`):**
-   * **Protagonismo del Título Internacional:** Hero limpio, título siempre visible en reposo en cada póster (`.card-resting-scrim`), hover depurado y divulgación progresiva mediante `<details class="minimal-drawer">`.
+   * **Corpus 100% Internacional (`35.967` obras `2015–2023`, `0` EE. UU.):** Particionado estratificadamente en `25.176` `Train` (`70%`), `5.395` `Validation` (`15%`) y `5.396` `Test` (`15%`), con corrección de supervivencia **`IPSW`** (`300.226` obras en Etapa-0).
+   * **Presupuestos Reales CPI-2024 sin Constantes Inventadas:** Utiliza el presupuesto real verificado de `empirical_movie_budgets.parquet` (`2.666` obras; `1.852` en `Train`) y ajusta exclusivamente en `Train` un regresor empírico `Ridge` *Country-Blind* sobre esos `1.852` presupuestos reales para obras sin presupuesto divulgado o series de TV.
+   * **Talento Canónico `nconst` + Guionistas (`writers`) + Simulador con Cotas de Fréchet-Kolmogorov:** Rescata **`2.899` proyectos internacionales con director debutante** (`1 de cada 4`) y garantiza en vivo que la probabilidad de éxito global conjunto jamás supere a sus probabilidades marginales ($P(Y_1 \land Y_2) \le \min(P_1, P_2)$).
+   * **Campeones Unificados + `Isotonic OOF` + `Empirical Bayes LCB`:** `LightGBM` en Éxito (`5-Fold = 0,4306 ± 0,0165`, `Val PR-AUC = 0,4234`, **`Test PR-AUC = 0,4281` [`2,69x` vs. azar]**, `Brier = 0,1115`) y `LightGBM` en Internacionalización (`5-Fold = 0,7157 ± 0,0030`, `Val PR-AUC = 0,7137`, **`Test PR-AUC = 0,7153` [`2,01x` vs. azar]**, `ROC-AUC = 0,8045`), mejor generalización a países nuevos (`GroupKFold PR-AUC = 0,3767` vs `0,3749`, Log-Loss `0,3878` vs `0,3914`) y ranking de inversión por país con **`Spearman ρ = 0,675`** frente a éxitos reales en `Test` (**#1 Corea del Sur `82,96`**).
+2. **Interfaz Minimalista Centrada en Títulos e Inversión Global en 4 Sub-Vistas (`web/`):**
+   * **Home Internacional Depurado:** Sin barra de filtros superflua debajo del Hero, encabezada por el ranking numerado `1..10` de **Top 10 Películas Internacionales Más Exitosas** en español.
+   * **Inversión Global Sin Sobrecarga Visual:** Organizada en 4 pestañas ejecutivas (`Resumen y Mercados`, `Portafolio CAPEX`, `Simulador y Modelos ML`, `Causalidad y Depuración`), tabla compacta Top-12 con conmutador de columnas técnicas y animación táctil al ejecutar predicciones ML.
 
 ---
 

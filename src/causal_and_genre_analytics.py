@@ -171,7 +171,7 @@ def run_causal_and_genre_analytics() -> dict:
         WHERE domestic_region NOT IN ('US', 'GB', 'UNKNOWN', 'XWW', 'XWG')
           AND startYear >= 2015
         GROUP BY domestic_region
-        HAVING COUNT(*) >= 25 AND COUNT(CASE WHEN startYear >= 2021 THEN 1 END) >= 8
+        HAVING COUNT(*) >= 50 AND COUNT(CASE WHEN startYear >= 2021 THEN 1 END) >= 18
     """).df()
 
     def _score_vec(b, r, h):

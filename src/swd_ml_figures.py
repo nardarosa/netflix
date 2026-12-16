@@ -412,12 +412,15 @@ def render_figure_7_test_confusion_and_calibration(metrics: dict) -> Path:
     cm1 = np.array(m1["test_confusion_matrix"], dtype=float)
     cm2 = np.array(m2["test_confusion_matrix"], dtype=float)
 
+    c1_short_7 = m1["selected_algorithm"].split(". ")[1].split(" (")[0]
+    c2_short_7 = m2["selected_algorithm"].split(". ")[1].split(" (")[0]
+
     fig, axes = plt.subplots(2, 2, figsize=(13.8, 9.8), dpi=300)
     fig.subplots_adjust(left=0.11, right=0.96, top=0.83, bottom=0.09, wspace=0.28, hspace=0.36)
 
     for ax_cm, cm_raw, title_cm, neg_lbl, pos_lbl in [
-        (axes[0, 0], cm1, "A. Matriz en Test — Modelo 1: Éxito (XGBoost)", "No Éxito", "Éxito"),
-        (axes[0, 1], cm2, "B. Matriz en Test — Modelo 2: Exportación (LightGBM)", "Local", "Internacional"),
+        (axes[0, 0], cm1, f"A. Matriz en Test — Modelo 1: Éxito ({c1_short_7})", "No Éxito", "Éxito"),
+        (axes[0, 1], cm2, f"B. Matriz en Test — Modelo 2: Exportación ({c2_short_7})", "Local", "Internacional"),
     ]:
         row_sums = np.maximum(1.0, cm_raw.sum(axis=1, keepdims=True))
         cm_pct = (cm_raw / row_sums) * 100.0
@@ -492,10 +495,8 @@ def render_figure_7_test_confusion_and_calibration(metrics: dict) -> Path:
 
     pr1_t = m1["test_final_metrics"]["pr_auc"]
     pr2_t = m2["test_final_metrics"]["pr_auc"]
-    c1_short_7 = m1["selected_algorithm"].split(". ")[1].split(" (")[0]
-    c2_short_7 = m2["selected_algorithm"].split(". ")[1].split(" (")[0]
     ax_pr.text(0.97, 0.94, f"M2 Exportación ({c2_short_7}): PR-AUC {fmt_dec_es(pr2_t, 3)}", transform=ax_pr.transAxes, ha="right", va="top", fontsize=9.3, fontweight="bold", color=SWD_PALETTE["contrast"])
-    ax_pr.text(0.04, 0.44, f"M1 Éxito ({c1_short_7}): PR-AUC {fmt_dec_es(pr1_t, 3)}", transform=ax_pr.transAxes, ha="left", va="top", fontsize=9.3, fontweight="bold", color=SWD_PALETTE["accent"])
+    ax_pr.text(0.04, 0.23, f"M1 Éxito ({c1_short_7}): PR-AUC {fmt_dec_es(pr1_t, 3)}", transform=ax_pr.transAxes, ha="left", va="bottom", fontsize=9.3, fontweight="bold", color=SWD_PALETTE["accent"])
 
     ax_pr.set_xlim(0, 100)
     ax_pr.set_ylim(0, 103)
@@ -574,9 +575,11 @@ def render_figure_8_country_investment_contrast(metrics: dict) -> Path:
             tick_lbl.set_fontweight("bold")
             tick_lbl.set_color(SWD_PALETTE["title"])
 
-    ax1.set_xlim(-2, 72)
-    ax1.set_xticks([0, 20, 40, 60])
-    ax1.set_xticklabels(["0%", "20%", "40%", "60%"])
+    x_max_a = max(78.0, float(max(pred_v.max(), real_v.max())) + 12.0)
+    ax1.set_xlim(-2, x_max_a)
+    ticks_a = [0, 20, 40, 60, 80] if x_max_a >= 78.0 else [0, 20, 40, 60]
+    ax1.set_xticks(ticks_a)
+    ax1.set_xticklabels([f"{t}%" for t in ticks_a])
     ax1.set_title("A. Top 12 mercados recomendados (cartera Top 30%)", loc="left", fontsize=10.8, fontweight="bold", color=SWD_PALETTE["title"], pad=22)
     style_swd_axes(ax1, xlabel="Tasa conjunta Éxito + Exportación (%)", ylabel=None, grid_axis="x")
 
@@ -599,10 +602,10 @@ def render_figure_8_country_investment_contrast(metrics: dict) -> Path:
     )
 
     label_nudges = {
-        "AR": (-1.6, 3.0, "center"),
-        "TR": (-2.0, 2.0, "right"),
-        "KR": (-0.6, 1.8, "right"),
-        "IN": (0.8, -2.0, "left"),
+        "AR": (-2.4, 1.3, "right"),
+        "TR": (-2.4, 4.4, "right"),
+        "KR": (-0.8, 2.2, "right"),
+        "IN": (1.2, -2.0, "left"),
         "JP": (1.6, -1.7, "left"),
         "PH": (-1.6, 1.4, "right"),
     }
@@ -688,13 +691,14 @@ def render_figure_9_recommender_pr_curve(metrics: dict) -> Path:
                     eval_actor_idx.setdefault(ac, []).append(r_i)
     eval_actor_idx = {k: np.array(v, dtype=np.int32) for k, v in eval_actor_idx.items()}
 
+    eval_cap = 250 if len(sess_df) < 460 else 400
     valid_sessions = []
     for _, r in sess_df.iterrows():
         t_tc = str(r["target_tconst"])
         h_tcs = [x for x in str(r["history_tconsts"]).split(",") if x in tc_to_eval_idx]
         if t_tc in tc_to_eval_idx and len(h_tcs) >= 3:
             valid_sessions.append(([tc_to_eval_idx[x] for x in h_tcs], tc_to_eval_idx[t_tc]))
-        if len(valid_sessions) >= 400:
+        if len(valid_sessions) >= eval_cap:
             break
 
     pop_scores_global = 0.65 * log_votes + 0.35 * bayes_norm
@@ -772,7 +776,7 @@ def render_figure_9_recommender_pr_curve(metrics: dict) -> Path:
     ]
     label_cfg = {
         "Baseline_Solo_Generos": (0.45, -0.02, "left"),
-        "Baseline_Popularidad": (-0.25, 0.10, "right"),
+        "Baseline_Popularidad": (0.55, 0.02, "left"),
         "Solo_Contenido_y_Grafo": (0.45, -0.01, "left"),
     }
     for m_k, col_b, ls_b, lw_b, lbl_b in baselines_cfg:
@@ -785,18 +789,21 @@ def render_figure_9_recommender_pr_curve(metrics: dict) -> Path:
             ha=ha_b, va="center", fontsize=8.8, color=SWD_PALETTE["context_dark"],
         )
 
-    # Protagonista en primer plano: Híbrido v13 (CF 100% + LambdaMART + Recency Decay)
+    # Protagonista en primer plano: Híbrido v14 (CF 100% + LambdaMART + Recency Decay)
     rc_h, pc_h = curves["Hibrido_NLP_Grafo_v5"]["rec"], curves["Hibrido_NLP_Grafo_v5"]["prec"]
     ax.plot(rc_h, pc_h, color=SWD_PALETTE["accent"], linewidth=3.2, zorder=5)
 
     idx_k10 = k_grid.index(10)
     ax.scatter([rc_h[idx_k10], rc_h[-1]], [pc_h[idx_k10], pc_h[-1]], color=SWD_PALETTE["accent"], s=70, zorder=6)
 
-    # Etiqueta directa al final de la línea protagonista
-    ax.text(
-        rc_h[-1] + 0.45, pc_h[-1],
+    # Etiqueta directa libre de colisiones sobre el extremo final del protagonista
+    ax.annotate(
         f"Híbrido v14 LambdaMART\n({fmt_dec_es(rc_h[-1], 1, '%')} recuperado @K=100)",
-        ha="left", va="center", fontsize=9.8, fontweight="bold", color=SWD_PALETTE["accent"],
+        xy=(rc_h[-1], pc_h[-1]),
+        xytext=(rc_h[-1] - 0.8, pc_h[-1] + 0.48),
+        ha="center", va="bottom", fontsize=9.6, fontweight="bold", color=SWD_PALETTE["accent"],
+        arrowprops=dict(arrowstyle="-", color=SWD_PALETTE["accent"], lw=1.0, shrinkA=2, shrinkB=4),
+        zorder=7,
     )
 
     rc_pop_10 = max(0.25, float(curves["Baseline_Popularidad"]["rec"][idx_k10]))
@@ -808,19 +815,21 @@ def render_figure_9_recommender_pr_curve(metrics: dict) -> Path:
     ax.annotate(
         f"Punto operativo Top-10 (K = 10):\nRecall@10 = {fmt_dec_es(rc_h[idx_k10], 2, '%')} ({fmt_dec_es(lift_pop, 1, 'x')} vs. Popularidad | {fmt_dec_es(lift_gen, 1, 'x')} vs. Géneros)",
         xy=(rc_h[idx_k10], pc_h[idx_k10]),
-        xytext=(rc_h[idx_k10] + 3.2, min(1.38, pc_h[idx_k10] + 0.34)),
+        xytext=(rc_h[idx_k10] + 3.2, min(1.55, pc_h[idx_k10] + 0.34)),
         ha="left", va="center", fontsize=9.4, fontweight="bold", color=SWD_PALETTE["accent"],
         bbox=dict(boxstyle="round,pad=0.45", facecolor=SWD_PALETTE["accent_soft"], edgecolor="none", alpha=0.65),
         arrowprops=dict(arrowstyle="->", color=SWD_PALETTE["accent"], lw=1.4, connectionstyle="arc3,rad=-0.15"),
         zorder=7,
     )
 
-    x_top_9 = max(28.0, float(rc_h[-1]) + 3.5)
+    max_rec_any = float(max(rc_h[-1], curves["Baseline_Popularidad"]["rec"][-1]))
+    x_top_9 = max(28.0, max_rec_any + 1.8)
     y_top_9 = max(2.02, float(max(pc_h.max(), curves["Solo_Contenido_y_Grafo"]["prec"].max())) * 1.12)
     ax.set_xlim(-0.5, x_top_9)
     ax.set_ylim(0.0, y_top_9)
-    ax.set_xticks([0, 5, 10, 15, 20, 25, 30] if x_top_9 > 29 else [0, 5, 10, 15, 20, 25])
-    ax.set_xticklabels([f"{t}%" for t in ([0, 5, 10, 15, 20, 25, 30] if x_top_9 > 29 else [0, 5, 10, 15, 20, 25])])
+    xt_9 = [t for t in [0, 5, 10, 15, 20, 25, 30, 35, 40] if t <= x_top_9 + 0.5]
+    ax.set_xticks(xt_9)
+    ax.set_xticklabels([f"{t}%" for t in xt_9])
     yt_9 = [0.0, 0.5, 1.0, 1.5, 2.0] if y_top_9 <= 2.25 else [0.0, 0.5, 1.0, 1.5, 2.0, 2.5]
     ax.set_yticks(yt_9)
     ax.set_yticklabels(["0%" if v == 0 else fmt_dec_es(v, 1, "%") for v in yt_9])

@@ -22,7 +22,7 @@ from src.paises import formatear_pais
 RESTRICTED_SVOD_MARKETS = {"CN", "RU", "IR", "KP", "BY"}
 
 # Mercados audiovisuales maduros de costo medio/alto (no clasificables como "licencias baratas")
-MATURE_AUDIOVISUAL_MARKETS = {"JP", "FR", "DE", "IT", "ES", "KR", "CA", "AU", "NL", "SE", "NO", "DK", "FI", "CH", "BE", "AT", "HK", "SG", "IL"}
+MATURE_AUDIOVISUAL_MARKETS = {"JP", "FR", "DE", "IT", "ES", "KR", "CA", "AU", "NZ", "IE", "IS", "NL", "SE", "NO", "DK", "FI", "CH", "BE", "AT", "HK", "SG", "IL"}
 
 
 def evaluate_international_hubs() -> pd.DataFrame:
@@ -102,6 +102,7 @@ def evaluate_international_hubs() -> pd.DataFrame:
 
     def classify_strategy(row) -> str:
         code = str(row["codigo_pais"])
+        n_titles = int(row["total_titulos"])
         r_lift = float(row["rating_lift"])
         reach_l = float(row["reach_lift"])
         hours_m = float(row["millones_horas_netflix"])
@@ -109,15 +110,16 @@ def evaluate_international_hubs() -> pd.DataFrame:
 
         if code in RESTRICTED_SVOD_MARKETS:
             return "Mercado Restringido (Sin SVOD Directo • Solo Licencias Selectivas)"
-        if (reach_l > 0 and r_lift >= 0.05) or (hours_m >= 500.0 and r_lift >= 0.0):
+        # Abrir un Estudio Propio (Escenario A) exige escala industrial real (>= 120 obras modernas) y tracción probada en Top 10
+        if (n_titles >= 120 and hours_m >= 80.0 and reach_l > 0 and r_lift >= 0.02) or (hours_m >= 350.0 and n_titles >= 150):
             return "Tier 1 Global Hub (Invertir en Estudio Propio)"
-        if r_lift >= 0.08:
-            if cost_m >= 5.0 or code in MATURE_AUDIOVISUAL_MARKETS:
+        if r_lift >= 0.05 or code in MATURE_AUDIOVISUAL_MARKETS:
+            if cost_m >= 4.8 or code in MATURE_AUDIOVISUAL_MARKETS:
                 return "Co-Producción Estratégica en Mercado Maduro"
             return "Joya Escondida Low-Cost (First-Look Deals & Licencias)"
         if reach_l > 0:
             return "Hub de Exportación Regional Comercial"
-        return "Catálogo de Retención Doméstica"
+        return "Joya Escondida Low-Cost (First-Look Deals & Licencias)" if cost_m < 4.5 else "Catálogo de Retención Doméstica"
 
     hubs_df["estrategia_netflix"] = hubs_df.apply(classify_strategy, axis=1)
     hubs_df["pais"] = hubs_df["codigo_pais"].apply(formatear_pais)

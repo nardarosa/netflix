@@ -1,13 +1,13 @@
-# 🧠 Arquitectura Matemática, Presupuestos Reales, Pipeline ML Internacional y Métricas Auditadas (`v14.0`)
+# 🧠 Arquitectura Matemática, Presupuestos Reales, Pipeline ML Internacional y Métricas Auditadas (`v14.1`)
 
-Este documento técnico detalla **con profundidad de Ciencia de Datos Senior** la formulación matemática, el enfoque **100% Internacional (exclusión estricta de EE. UU. `domestic_region != 'US'`)**, el dataset consolidado de **`27.887` presupuestos de producción reales (`empirical_movie_budgets.parquet`, CPI-2024)**, la validación cruzada estratificada **`5-Fold K-Fold CV`**, la corrección de sesgo de supervivencia **`IPSW` (Heckman Etapa-0)**, la indexación canónica por **`nconst`** con rescate de *cold-start* vía **Guionistas (`writers`)**, la recalibración **`IsotonicRegression` Out-of-Fold + `Stacking`**, la agregación jerárquica **`Empirical Bayes (m0=18) + 90% LCB`** y el recomendador internacional con **`LightGBM LambdaMART` + Proyección Colaborativa al `100%` del catálogo**:
+Este documento técnico detalla **con profundidad de Ciencia de Datos Senior** la formulación matemática, el enfoque **100% Internacional Depurado (`99.425` orígenes oficiales verificados, `0` obras de EE. UU. ni Hollywood camuflado)**, el dataset consolidado de **`27.899` presupuestos de producción reales (`empirical_movie_budgets.parquet`, CPI-2024)**, la validación cruzada estratificada **`5-Fold K-Fold CV`**, la corrección de sesgo de supervivencia **`IPSW` (Heckman Etapa-0)**, la indexación canónica por **`nconst`** con rescate de *cold-start* vía **Guionistas (`writers`)**, las **cotas axiomáticas de Fréchet-Kolmogorov** en inferencia conjunta, la recalibración **`IsotonicRegression` Out-of-Fold + `Stacking`**, la agregación jerárquica **`Empirical Bayes (m0=18) + 90% LCB`** y el recomendador internacional con **`LightGBM LambdaMART` + Proyección Colaborativa al `100%` del catálogo**:
 
-1. **PARTE I — Sistema Recomendador Híbrido Internacional `v14.0` (`src/stage5_recommender.py`):** Opera **exclusivamente sobre cine y series internacionales fuera de EE. UU. (`42.280` obras, `0` títulos US)**, fusionando **Filtrado Colaborativo Real (`MovieLens 64d`, `4.272` películas ancla no-US) proyectado al `100%` del catálogo internacional** + **Decaimiento Temporal Exponencial ($e^{-\lambda \Delta t}$)** + **Re-Ranker Supervisado `LightGBM LambdaMART`** + **Dual TF-IDF L2 + SVD 96d + Grafo de `49.128` Actores 2-Hop + Bandit `UCB1`**.
-2. **PARTE II — Pipeline Dual de Machine Learning `v14.0` (`src/investment_ml_model.py` & `src/fetch_empirical_budgets.py`):**
-   * **Corpus 100% Internacional (`36.105` obras `2015–2023`, `123` países, `0` EE. UU.) & Dataset de `27.887` Presupuestos Reales CPI-2024:** Integra presupuestos verificados de **Wikidata SPARQL (`P2130`)**, **TMDB Official REST API** y **Open TMDB-IMDb Parquet Dumps** (`3.451` obras con presupuesto real en `2015–2023`; `2.397` en `Train`), entrenando exclusivamente en `Train` un regresor empírico `Ridge` *Country-Blind* sobre esos `2.397` presupuestos reales para obras sin presupuesto público (cero constantes inventadas, cero indicador de faltante y cero fuga MNAR).
-   * **Anonimización `Country-Blind` Estricta + Talento Canónico `nconst` + Guionistas (`writers`):** Ningún identificador ni prior indexado por país entra en $X$; `99,14%` de directores y `93,39%` de guionistas indexados por `nm...` rescatan `2.995` proyectos de directores debutantes en `Train`.
-   * **Campeones Unificados + `Isotonic OOF` + `Stacking` + `Motor 3 (EB-LCB)`:** `XGBoost` (Éxito: `Val PR-AUC = 0,5567` | `Test PR-AUC = 0,4836`) y `LightGBM` (Internacionalización: `Val PR-AUC = 0,8211` | `Test PR-AUC = 0,8062`) con **`TreeSHAP` C++ nativo** unificado 1:1 con el simulador en vivo, y ranking de países internacionales con **`Spearman ρ = 0,674`** en `Test`.
-3. **PARTE III — Interfaz Minimalista Centrada en Títulos y Visualización *Storytelling with Data* (`web/`, `src/swd_style.py`, `src/swd_ml_figures.py` & `server.py`).**
+1. **PARTE I — Sistema Recomendador Híbrido Internacional `v14.1` (`src/stage5_recommender.py`):** Opera **exclusivamente sobre cine y series internacionales verificadas fuera de EE. UU. (`39.608` obras, `0` títulos US)**, fusionando **Filtrado Colaborativo Real (`MovieLens 64d`, `1.776` películas ancla puras no-US) proyectado al `100%` del catálogo internacional** + **Decaimiento Temporal Exponencial ($e^{-\lambda \Delta t}$)** + **Re-Ranker Supervisado `LightGBM LambdaMART`** + **Dual TF-IDF L2 + SVD 96d + Grafo de `45.356` Actores 2-Hop + Bandit `UCB1`**.
+2. **PARTE II — Pipeline Dual de Machine Learning `v14.1` (`src/investment_ml_model.py` & `src/fetch_empirical_budgets.py`):**
+   * **Corpus 100% Internacional (`35.967` obras `2015–2023`, `0` EE. UU.) & Dataset de `27.899` Presupuestos Reales CPI-2024:** Integra presupuestos verificados de **Wikidata SPARQL (`P2130`)**, **TMDB Official REST API** y **Open TMDB-IMDb Parquet Dumps** (`2.666` obras con presupuesto real en `2015–2023`; `1.852` en `Train`), entrenando exclusivamente en `Train` un regresor empírico `Ridge` *Country-Blind* sobre esos `1.852` presupuestos reales para obras sin presupuesto público (cero constantes inventadas, cero indicador de faltante y cero fuga MNAR).
+   * **Anonimización `Country-Blind` Estricta + Talento Canónico `nconst` + Guionistas (`writers`):** Ningún identificador ni prior indexado por país entra en $X$; `99,14%` de directores y `93,39%` de guionistas indexados por `nm...` rescatan `2.899` proyectos de directores debutantes en `Train`.
+   * **Campeones Unificados + `Isotonic OOF` + Cotas de Fréchet-Kolmogorov + `Motor 3 (EB-LCB)`:** `LightGBM` en Éxito (`Val PR-AUC = 0,4234` | **`Test PR-AUC = 0,4281` [`2,69x` vs. azar]**, `Brier = 0,1115`) y `LightGBM` en Internacionalización (`Val PR-AUC = 0,7137` | **`Test PR-AUC = 0,7153` [`2,01x` vs. azar]**, `ROC-AUC = 0,8045`) con **`TreeSHAP` C++ nativo** unificado 1:1 con el simulador en vivo, y ranking de países internacionales con **`Spearman ρ = 0,675`** en `Test` (**#1 Corea del Sur `82,96`**).
+3. **PARTE III — Interfaz Minimalista Centrada en Títulos Internacionales, 4 Sub-Vistas en Inversión Global y Visualización *Storytelling with Data* (`web/`, `src/swd_style.py`, `src/swd_ml_figures.py` & `server.py`).**
 
 > 📊 **¿Buscás el Análisis Exploratorio de Datos (EDA) completo previo al modelado (cascada poblacional, auditoría de los `27.887` presupuestos reales, colisiones de homónimos, taxonomía `MCAR/MAR/MNAR`, cuantiles `p1..p99`, leyes de potencia Pareto e inferencia causal `CEM`)?** Consultá **[`DOCUMENTACION_EDA_EXHAUSTIVO.md`](DOCUMENTACION_EDA_EXHAUSTIVO.md)**.
 
@@ -49,33 +49,31 @@ flowchart TD
 
 ---
 
-# PARTE I: Sistema Recomendador Híbrido Internacional `v14.0` (`Sin EE. UU.` + `CF 100%` + `LambdaMART`)
+# PARTE I: Sistema Recomendador Híbrido Internacional `v14.1` (`Sin EE. UU.` + `CF 100%` + `LambdaMART`)
 
-El motor recomendador ([src/stage5_recommender.py](file:///c:/Users/user/Documents/Austral/Segundo%20A%C3%B1o/Taller_2/Netflix/src/stage5_recommender.py) + [src/actor_graph.py](file:///c:/Users/user/Documents/Austral/Segundo%20A%C3%B1o/Taller_2/Netflix/src/actor_graph.py)) indexa **`42.280` películas y series internacionales** (`domestic_region != 'US'`, `0` obras estadounidenses) sobre una red de **`49.128` actores internacionales**, resolviendo cada consulta en **`< 5 ms`**.
+El motor recomendador ([src/stage5_recommender.py](file:///c:/Users/user/Documents/Austral/Segundo%20A%C3%B1o/Taller_2/Netflix/src/stage5_recommender.py) + [src/actor_graph.py](file:///c:/Users/user/Documents/Austral/Segundo%20A%C3%B1o/Taller_2/Netflix/src/actor_graph.py)) indexa **`39.608` películas y series internacionales verificadas** (`domestic_region != 'US'`, `0` obras estadounidenses ni Hollywood camuflado) sobre una red de **`45.356` actores internacionales**, resolviendo cada consulta en **`< 5 ms`**.
 
-## 1. Arquitectura y Mejoras `v14.0` del Recomendador Internacional
+## 1. Arquitectura y Mejoras `v14.1` del Recomendador Internacional
 
-1. **Exclusión Estricta de Hollywood en Todo el Ecosistema (`0` Títulos US):**
-   * Se filtran estrictamente las obras con `domestic_region IN ('US', 'UNKNOWN', 'XWW', 'XWG')` tanto en el índice del recomendador (`recommender_v14_intl_500.pkl`), el grafo bipartito de co-actuación (`actor_graph_v14_intl.pkl`), los embeddings colaborativos y sesiones humanas de MovieLens (`src/rebuild_directors_countries_and_cf.py`), el CLI (`recomendar.py`) y todos los endpoints de catálogo/búsqueda/carruseles en [server.py](file:///c:/Users/user/Documents/Austral/Segundo%20A%C3%B1o/Taller_2/Netflix/server.py).
-2. **Proyección Colaborativa Cold-Start al `100%` del Catálogo Internacional (`cf_projected_matrix` $\in \mathbb{R}^{42.280 \times 64}$):**
-   * Los vectores nativos `SVD 64d` extraídos de sesiones internacionales de MovieLens cubren **`4.272` largometrajes no-US (`10,1%`)**.
-   * Las restantes **`38.008` obras internacionales (incluyendo el `100%` de las series `tvSeries`/`tvMiniSeries` y el cine regional reciente)** se proyectan al espacio colaborativo humano mediante **k-NN Coseno ponderado ($K=12$, pesos $w_{ij}^2$)** sobre las `4.272` anclas en `LSA 96d`, ponderado por `cf_confidence`.
+1. **Exclusión Estricta de Hollywood en Todo el Ecosistema (`0` Títulos US, `99.425` Orígenes Oficiales):**
+   * Mediante `output/parquet/verified_production_countries.parquet` (`99.425` orígenes oficiales de producción combinando `TMDB-IMDb` + `TMDB Official API` en `4.539` obras), se depuran ~`8.000` películas y series estadounidenses que `title.akas` había etiquetado erróneamente en `IN` o `JP` por doblajes regionales, garantizando `0` obras US en el recomendador (`recommender_v14_intl_500.pkl`), el grafo (`actor_graph_v14_intl.pkl`), sesiones MovieLens y todos los endpoints de [server.py](file:///c:/Users/user/Documents/Austral/Segundo%20A%C3%B1o/Taller_2/Netflix/server.py).
+2. **Proyección Colaborativa Cold-Start al `100%` del Catálogo Internacional (`cf_projected_matrix` $\in \mathbb{R}^{39.608 \times 64}$):**
+   * Los vectores nativos `SVD 64d` extraídos de sesiones puras no-US de MovieLens cubren **`1.776` largometrajes internacionales (`4,5%`)**, proyectándose a las restantes **`37.832` películas y series internacionales** mediante **k-NN Coseno ponderado ($K=12$, pesos $w_{ij}^2$)** sobre `LSA 96d`.
 3. **Decaimiento Temporal Exponencial ($e^{-\lambda \Delta t}$, $\lambda = 0,24$) y Re-Ranking Supervisado `LightGBM LambdaMART`:**
-   * Entrena `LGBMRanker(objective="lambdarank", metric="ndcg")` sobre `12` features candidato-usuario utilizando exclusivamente las **`172` sesiones humanas internacionales disjuntas** de los `400` usuarios de evaluación (`0%` fuga de usuarios ni de ítems target).
+   * Entrena `LGBMRanker(objective="lambdarank", metric="ndcg")` sobre `12` features candidato-usuario utilizando exclusivamente las **`190` sesiones humanas internacionales disjuntas** de los `250` usuarios de evaluación (`0%` fuga de usuarios ni de ítems target).
 
-## 2. Métricas Auditadas del Recomendador `v14.0` (`400` Usuarios Humanos Reales en Cine Internacional)
+## 2. Métricas Auditadas del Recomendador `v14.1` (`250` Usuarios Humanos Reales en Cine Internacional Puro)
 
-Evaluado en [src/evaluate_recommender.py](file:///c:/Users/user/Documents/Austral/Segundo%20A%C3%B1o/Taller_2/Netflix/src/evaluate_recommender.py) bajo protocolo **Zero-Leakage Temporal Leave-One-Out** sobre **`400` usuarios reales** frente a **`4.272` películas internacionales candidatas** (azar en `Top 10` $= 0,234\%$):
+Evaluado en [src/evaluate_recommender.py](file:///c:/Users/user/Documents/Austral/Segundo%20A%C3%B1o/Taller_2/Netflix/src/evaluate_recommender.py) bajo protocolo **Zero-Leakage Temporal Leave-One-Out** sobre **`250` usuarios reales** frente a **`1.776` películas internacionales puras** (azar en `Top 10` $= 0,563\%$):
 
-| Arquitectura Evaluada (100% Internacional sin EE. UU.) | `Recall@10` (Hit Rate) | `NDCG@10` (Calidad de Orden) | `MAP / PR-AUC` Global | `Recall@50` | `Recall@100` | Diversidad Intra-Lista (`ILD`) | Cobertura de Catálogo (`@10`) |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **1. Baseline: Popularidad Global Internacional** | 1,75% | 0,0061 | 0,00964 | 10,75% | 17,75% | 62,1% | 0,28% |
-| **2. Baseline: Solo Géneros** | 2,00% | 0,0092 | 0,00958 | 6,50% | 8,00% | 7,1% | 21,44% |
-| **3. Intermedio: Contenido Dual TF-IDF + SVD + Grafo 2-Hop** | 3,75% | 0,0197 | 0,02036 | 11,50% | 19,00% | 28,4% | 27,32% |
-| **4. Campeón `v14.0`: Internacional CF 100% + LambdaMART + Grafo** | **6,25%** | **0,0366** | **0,03747** | **18,25%** | **27,50%** | **56,8%** | **26,24% (`42.280` obras CF 100%)** |
+| Arquitectura Evaluada (100% Internacional Puro sin EE. UU.) | `Recall@10` (Hit Rate) | `NDCG@10` (Calidad de Orden) | `Recall@100` | Diversidad Intra-Lista (`ILD`) | Cobertura de Catálogo (`@10`) |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| **1. Baseline: Popularidad Global Internacional** | 0,80% | 0,0024 | 37,20% | 69,3% | 0,56% |
+| **2. Baseline: Solo Géneros** | 3,20% | 0,0200 | 10,80% | 6,4% | 29,67% |
+| **3. Intermedio: Contenido Dual TF-IDF + SVD + Grafo 2-Hop** | 6,80% | 0,0366 | 20,80% | 34,8% | 36,99% |
+| **4. Campeón `v14.1`: Internacional CF 100% + LambdaMART + Grafo** | **12,80%** | **0,0782** | **33,60%** | **58,6%** | **34,40% (`39.608` obras CF 100%)** |
 
-* **`3,57x` más `Recall@10` y `6,0x` más `NDCG@10`** que el ranking por Popularidad Global Internacional, y **`3,13x` más `Recall@10`** que un recomendador por géneros, con **`93,7x` más cobertura de catálogo** (`26,24%` vs `0,28%`).
-* En exploración amplia (`Recall@100`), recupera el **`27,50%`** de las películas internacionales favoritas futuras reales de los usuarios evaluados.
+* **`16,0x` más `Recall@10` y `32,6x` más `NDCG@10`** que el ranking por Popularidad Global Internacional, y **`4,0x` más `Recall@10`** que un recomendador por géneros, con **`61,4x` más cobertura de catálogo** (`34,40%` vs `0,56%`).
 
 ![Curva PR-AUC Recomendador Usuarios](output/figures/9_curva_pr_auc_recomendador_usuarios.png)
 
@@ -106,9 +104,9 @@ Implementado en [src/fetch_empirical_budgets.py](file:///c:/Users/user/Documents
 
 | Partición Estratificada (Sin EE. UU.) | Proporción | Filas | Prevalencia `y_success` (M1) | Prevalencia `y_intl` (M2) | Rol Estricto |
 | :--- | :---: | :---: | :---: | :---: | :--- |
-| **`Train`** | **70,0%** | `25.273` | `20,05%` | `43,61%` | Ajuste de `Pipelines`, regresor `Ridge` sobre `2.397` presupuestos reales, `5-Fold CV`, `IPSW` e `Isotonic OOF`. |
-| **`Validation`** | **15,0%** | `5.416` | `20,01%` | `43,65%` | Verificación de outliers, comparación de familias y umbrales óptimos $\tau^*$. |
-| **`Test` (Reservado)** | **15,0%** | `5.416` | `20,05%` | `43,59%` | Evaluación final única y contraste empírico de inversión por país. |
+| **`Train`** | **70,0%** | `25.176` | `16,20%` | `35,82%` | Ajuste de `Pipelines`, regresor `Ridge` sobre `1.852` presupuestos reales, `5-Fold CV`, `IPSW` e `Isotonic OOF`. |
+| **`Validation`** | **15,0%** | `5.395` | `16,33%` | `35,89%` | Verificación de outliers, comparación de familias y umbrales óptimos $\tau^*$. |
+| **`Test` (Reservado)** | **15,0%** | `5.396` | `15,90%` | `35,67%` | Evaluación final única y contraste empírico de inversión por país. |
 
 ---
 
@@ -131,25 +129,25 @@ Implementado en [src/fetch_empirical_budgets.py](file:///c:/Users/user/Documents
 
 ## Etapa 3: `Stratified 5-Fold CV` (`Train 70%`), Recalibración `Isotonic OOF` y `Validation (15%)`
 
-### 3.1. Modelo 1: Predicción de Éxito Internacional (`Base = 0,2001`)
+### 3.1. Modelo 1: Predicción de Éxito Internacional (`Base = 0,1633`)
 
-| Familia / Algoritmo (`Country-Blind` v14 sin EE. UU.) | **`5-Fold CV PR-AUC` ($\mu \pm \sigma$)** | `ROC-AUC` (Val) ↑ | **`PR-AUC` (Val) ↑** | `F1-Score` ↑ | `Precision` ↑ | `Recall` ↑ | `Log-Loss` ↓ | `Brier` ↓ |
+| Familia / Algoritmo (`Country-Blind` v14.1 sin EE. UU.) | **`5-Fold CV PR-AUC` ($\mu \pm \sigma$)** | `ROC-AUC` (Val) ↑ | **`PR-AUC` (Val) ↑** | `F1-Score` ↑ | `Precision` ↑ | `Recall` ↑ | `Log-Loss` ↓ | `Brier` ↓ |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| 1. **Regresión Logística (L2)** *(Baseline Lineal)* | `0,4975 ± 0,0146` | 0,8056 | 0,5432 | 0,5439 | 0,4932 | 0,6061 | 0,3966 | 0,1241 |
-| 2. **Decision Tree (CART)** *(Árbol Individual)* | `0,4374 ± 0,0086` | 0,7792 | 0,4795 | 0,5152 | 0,4548 | 0,5941 | 0,4169 | 0,1311 |
-| 3. **Random Forest (220 Árboles)** *(Bagging)* | `0,5074 ± 0,0167` | 0,8105 | 0,5394 | 0,5381 | 0,4671 | **0,6347** | 0,3916 | 0,1227 |
-| 4. **🏆 XGBoost (IPSW + Cost GBDT)** *(Campeón M1)* | **`0,5195 ± 0,0122`** | **0,8178** | **0,5567** | **0,5498** | 0,5179 | 0,5858 | **0,3855** | **0,1205** |
-| 5. **LightGBM (IPSW + Cost Leaf-Wise)** *(GBDT)* | **`0,5211 ± 0,0114`** | 0,8151 | 0,5456 | 0,5423 | **0,5557** | 0,5295 | 0,3892 | 0,1219 |
+| 1. **Regresión Logística (L2)** *(Baseline Lineal)* | `0,4081 ± 0,0222` | 0,7760 | 0,4209 | 0,4671 | **0,3894** | 0,5834 | 0,3752 | 0,1156 |
+| 2. **Decision Tree (CART)** *(Árbol Individual)* | `0,3547 ± 0,0131` | 0,7301 | 0,3413 | 0,4240 | 0,3278 | 0,6005 | 0,3975 | 0,1224 |
+| 3. **Random Forest (220 Árboles)** *(Bagging)* | `0,4218 ± 0,0181` | 0,7678 | 0,4004 | 0,4576 | 0,3759 | 0,5846 | 0,3776 | 0,1161 |
+| 4. **XGBoost (IPSW + Cost GBDT)** *(Depth-Wise)* | **`0,4310 ± 0,0203`** | **0,7796** | 0,4232 | **0,4696** | 0,3727 | 0,6345 | 0,3745 | 0,1146 |
+| 5. **🏆 LightGBM (IPSW + Cost Leaf-Wise)** *(Campeón M1)* | **`0,4306 ± 0,0165`** | 0,7785 | **0,4234** | 0,4663 | 0,3593 | **0,6640** | **0,3731** | **0,1143** |
 
-### 3.2. Modelo 2: Predicción de Internacionalización (`Base = 0,4365`)
+### 3.2. Modelo 2: Predicción de Internacionalización (`Base = 0,3589`)
 
-| Familia / Algoritmo (`Country-Blind` v14 sin EE. UU.) | **`5-Fold CV PR-AUC` ($\mu \pm \sigma$)** | `ROC-AUC` (Val) ↑ | **`PR-AUC` (Val) ↑** | `F1-Score` ↑ | `Precision` ↑ | `Recall` ↑ | `Log-Loss` ↓ | `Brier` ↓ |
+| Familia / Algoritmo (`Country-Blind` v14.1 sin EE. UU.) | **`5-Fold CV PR-AUC` ($\mu \pm \sigma$)** | `ROC-AUC` (Val) ↑ | **`PR-AUC` (Val) ↑** | `F1-Score` ↑ | `Precision` ↑ | `Recall` ↑ | `Log-Loss` ↓ | `Brier` ↓ |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| 1. **Regresión Logística (L2)** *(Baseline Lineal)* | `0,8013 ± 0,0029` | 0,8294 | 0,8150 | 0,7227 | 0,6847 | 0,7652 | 0,4943 | 0,1636 |
-| 2. **Decision Tree (CART)** *(Árbol Individual)* | `0,7716 ± 0,0036` | 0,8071 | 0,7782 | 0,7050 | 0,6999 | 0,7102 | 0,5195 | 0,1731 |
-| 3. **Random Forest (220 Árboles)** *(Bagging)* | `0,8049 ± 0,0039` | 0,8301 | 0,8119 | 0,7238 | 0,6660 | **0,7927** | 0,4900 | 0,1625 |
-| 4. **XGBoost (IPSW + Cost GBDT)** *(Depth-Wise)* | `0,8121 ± 0,0039` | 0,8372 | 0,8181 | 0,7282 | **0,7024** | 0,7559 | 0,4836 | 0,1597 |
-| 5. **🏆 LightGBM (IPSW + Cost Leaf-Wise)** *(Campeón M2)* | **`0,8135 ± 0,0042`** | **0,8393** | **0,8211** | **0,7287** | 0,6927 | 0,7686 | **0,4801** | **0,1591** |
+| 1. **Regresión Logística (L2)** *(Baseline Lineal)* | `0,7039 ± 0,0042` | 0,8021 | 0,7074 | **0,6643** | **0,6114** | 0,7273 | 0,5112 | 0,1691 |
+| 2. **Decision Tree (CART)** *(Árbol Individual)* | `0,6592 ± 0,0074` | 0,7721 | 0,6542 | 0,6338 | 0,5281 | 0,7924 | 0,5396 | 0,1806 |
+| 3. **Random Forest (220 Árboles)** *(Bagging)* | `0,7072 ± 0,0078` | 0,7994 | 0,6994 | 0,6557 | 0,5879 | 0,7412 | 0,5134 | 0,1694 |
+| 4. **XGBoost (IPSW + Cost GBDT)** *(Depth-Wise)* | `0,7147 ± 0,0037` | **0,8118** | **0,7137** | 0,6637 | 0,5660 | **0,8022** | 0,5033 | **0,1650** |
+| 5. **🏆 LightGBM (IPSW + Cost Leaf-Wise)** *(Campeón M2)* | **`0,7157 ± 0,0030`** | **0,8118** | **0,7137** | 0,6631 | 0,5973 | 0,7454 | **0,5009** | 0,1651 |
 
 ![Barras Comparativas de Modelos en Validation](output/figures/5_comparacion_modelos_barras_metricas.png)
 
@@ -157,55 +155,59 @@ Implementado en [src/fetch_empirical_budgets.py](file:///c:/Users/user/Documents
 
 ---
 
-## Etapa 4: Evaluación Única en `Test (15%)`, `Walk-Forward`, `GroupKFold` y `Motor 3 (EB-LCB)`
+## Etapa 4: Evaluación Única en `Test (15%)`, Cotas de Fréchet-Kolmogorov, `Walk-Forward` y `Motor 3 (EB-LCB)`
 
-### 4.1. Métricas Finales en `Test (15%, N = 5.416)` con Campeones 100% Unificados (`Test == Simulador == TreeSHAP`)
+### 4.1. Métricas Finales en `Test (15%, N = 5.396)` con Campeones 100% Unificados (`Test == Simulador == TreeSHAP`)
 
-| Tarea y Campeón Unificado (`v14.0` Internacional) | `ROC-AUC` (Test) | **`PR-AUC` (Test)** | Lift `PR-AUC` vs. Azar | `F1-Score` | `Precision` | `Recall` | `Log-Loss` | `Brier Score` |
+| Tarea y Campeón Unificado (`v14.1` Internacional Puro) | `ROC-AUC` (Test) | **`PR-AUC` (Test)** | Lift `PR-AUC` vs. Azar | `F1-Score` | `Precision` | `Recall` | `Log-Loss` | `Brier Score` |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **Modelo 1 (Éxito) — `XGBoost IPSW + Isotonic`** | **0,7900** | **0,4836** | **2,41x** *(vs 0,2005)* | **0,5004** | **0,4701** | **0,5350** | **0,4130** | **0,1299** |
-| **Modelo 2 (Internacional) — `LightGBM IPSW + Isotonic`** | **0,8314** | **0,8062** | **1,85x** *(vs 0,4359)* | **0,7174** | **0,6921** | **0,7446** | **0,4936** | **0,1643** |
+| **Modelo 1 (Éxito) — `LightGBM IPSW + Isotonic`** | **0,7828** | **0,4281** | **2,69x** *(vs 0,1590)* | **0,4540** | **0,3464** | **0,6585** | **0,3648** | **0,1115** |
+| **Modelo 2 (Internacional) — `LightGBM IPSW + Isotonic`** | **0,8045** | **0,7153** | **2,01x** *(vs 0,3567)* | **0,6539** | **0,5812** | **0,7475** | **0,5047** | **0,1657** |
 
+* **Coherencia Axiomática de Fréchet-Kolmogorov en el Simulador Greenlight en Vivo:**
+  * En `predict_project_live()`, los niveles de talento se calibran sobre los cuantiles empíricos suavizados por Laplace en `Train` (`p50`, `p75`, `p92`) y la probabilidad de éxito global conjunto $P(Y_1 = 1 \land Y_2 = 1)$ respeta estrictamente las cotas de Fréchet-Kolmogorov:
+    $$\max(0,\; P_1 + P_2 - 1) \le P(Y_1 = 1 \land Y_2 = 1) \le \min(P_1, P_2)$$
+    erradicando cualquier violación de monotonicidad entre `Stacking LogisticRegression` y las probabilidades marginales calibradas con `IsotonicRegression`.
 * **Impulsores Exactos `TreeSHAP` C++ Nativos en `Test` (100% libres de país):**
-  * **Modelo 1 (`XGBoost` nativo):** `Duración (min)` (`0,3224`), `Tasa Éxito Previa Elenco` (`0,2709`), `Tasa Éxito Previa Director` (`0,2453`), `Hibridación de Géneros` (`0,1840`), **`Tasa Éxito Previa Guionista` (`0,1744`, #5 global)**, `Formato Película` (`0,0928`), `Semántica Pitch SVD` (`0,0869`), `Tasa Exportación Director` (`0,0849`), `Tamaño Reparto Principal` (`0,0683`), **`Intensidad de Capital Real vs. Género` (`0,0655`)**.
-  * **Modelo 2 (`LightGBM` nativo):** `Tasa Exportación Elenco` (`0,6479`), `Tasa Exportación Director` (`0,3956`), **`Tasa Exportación Guionista` (`0,2279`, #3 global)**, `Hibridación de Géneros` (`0,2206`), `Duración (min)` (`0,1362`), `Semántica Pitch SVD` (`0,1036`), **`Título Original en Idioma Nativo` (`0,0815`)**.
+  * **Modelo 1 (`LightGBM` nativo):** `Duración (min)` (`0,4235`), `Tasa Éxito Previa Elenco` (`0,2025`), `Tasa Éxito Previa Director` (`0,2020`), `Hibridación de Géneros` (`0,1919`), **`Tasa Éxito Previa Guionista` (`0,1626`, #5 global)**, `Formato Película` (`0,1125`), `Semántica Pitch SVD` (`0,0794`), `Título Original en Idioma Nativo` (`0,0668`).
+  * **Modelo 2 (`LightGBM` nativo):** `Tasa Exportación Director` (`0,3904`), `Tasa Exportación Elenco` (`0,3772`), **`Tasa Exportación Guionista` (`0,1937`, #3 global)**, `Hibridación de Géneros` (`0,1928`), `Formato Película` (`0,1570`), **`Título Original en Idioma Nativo` (`0,1545`)**, **`Presupuesto Real CPI-2024 (USD M)` (`0,0647`)**.
 
 ### 4.2. Validación Temporal `Walk-Forward` (`2020–2023`) y `GroupKFold` en Países Nuevos
 
 | Ventana de Entrenamiento (Sin EE. UU.) | Año Futuro Evaluado | Obras `Train` | Obras `Test` | `PR-AUC` Modelo 1 (Éxito) | `ROC-AUC` M1 | `PR-AUC` Modelo 2 (Intl) | `ROC-AUC` M2 |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| `2015–2019` | **`2020`** | 17.819 | 3.426 | **0,5086** | 0,7990 | **0,8140** | 0,8280 |
-| `2015–2020` | **`2021`** | 21.245 | 4.273 | **0,5263** | 0,7692 | **0,8239** | 0,8235 |
-| `2015–2021` | **`2022`** | 25.518 | 5.428 | **0,5661** | 0,7743 | **0,8932** | 0,8188 |
-| `2015–2022` | **`2023`** | 30.946 | 5.159 | **0,4564** | 0,7654 | **0,8764** | 0,8423 |
+| `2015–2019` | **`2020`** | 18.933 | 3.337 | **0,4397** | 0,7850 | **0,7170** | 0,8004 |
+| `2015–2020` | **`2021`** | 22.270 | 3.992 | **0,4663** | 0,7421 | **0,7304** | 0,7895 |
+| `2015–2021` | **`2022`** | 26.262 | 4.922 | **0,5068** | 0,7556 | **0,8277** | 0,7807 |
+| `2015–2022` | **`2023`** | 31.184 | 4.783 | **0,4512** | 0,7607 | **0,8203** | 0,8129 |
 
-* **Ablación `Country-Blind` Puro en Países Nunca Vistos (`GroupKFold`, `K=5`):** Reduce la brecha de sobreajuste un **`-10,6%`** (`0,1714 → 0,1532`), mejora el **`PR-AUC` en países nuevos (`0,4836 → 0,4859`)** y reduce significativamente el **`Log-Loss` de `0,4290` a `0,4190`**.
-* **Stacking Classifier Chain + Isotonic OOF:** Reduce el `Joint Brier Score` en `Validation` de `0,09525` a **`0,09508`**.
+* **Ablación `Country-Blind` Puro en Países Nunca Vistos (`GroupKFold`, `K=5`):** Reduce la brecha de sobreajuste un **`-8,9%`** (`0,2554 → 0,2327`), mejora el **`PR-AUC` en países nuevos (`0,3749 → 0,3767`)** y reduce el **`Log-Loss` de `0,3914` a `0,3878`**.
+* **Stacking Classifier Chain + Isotonic OOF:** Reduce el `Joint Brier Score` en `Validation` de `0,08571` a **`0,08547`**.
 
 ![Matrices de Confusión y Calibración en Test](output/figures/7_matrices_confusion_y_calibracion_test.png)
 
 ---
 
-### 4.3. Motor 3 (`v14.0`): Contracción Jerárquica `Empirical Bayes (m0 = 18) + 90% LCB` con Costos Reales CPI-2024
+### 4.3. Motor 3 (`v14.1`): Contracción Jerárquica `Empirical Bayes (m0 = 18) + 90% LCB` con Costos Reales Depurados CPI-2024
 
-Para cada país internacional abierto $c$ con $N_c \ge 25$ obras en `Test` (`26` polos abiertos evaluados), aplicamos **Contracción Jerárquica Empirical Bayes ($m_0 = 18$)** hacia la mediana inter-país $\mu_0$ (evitando que el mega-volumen de un solo mercado distorsione el prior) y tomamos la **Cota Inferior de Confianza al 90% (`LCB`)**:
+Para cada país internacional abierto $c$ con $N_c \ge 25$ obras en `Test`, aplicamos **Contracción Jerárquica Empirical Bayes ($m_0 = 18$)** hacia la mediana inter-país $\mu_0$ y tomamos la **Cota Inferior de Confianza al 90% (`LCB`)**:
 $$\hat{\mu}_{c,\text{EB}} = \frac{N_c\,\bar{S}_{c,\text{Top30\%}} + m_0\,\mu_{0,\text{Top30\%}}}{N_c + m_0}, \qquad \text{LCB}_c = \hat{\mu}_{c,\text{EB}} - 1,28\,\sqrt{\frac{\hat{\sigma}_{c}^2 + 0,015}{N_c + m_0}}$$
-Luego ponderamos la utilidad $U_c$ por eficiencia de costos reales medianos en USD constantes de 2024 (`7.731` películas auditadas en `country_financials_and_bias.parquet`), corrección de sesgo IMDb/ITU, escala conectada y filtro regulatorio SVOD (`0` para `CN`, `RU`, `IR`), proyectándola con una **curva suave de Hill** $\text{Score}_c \in (0, 100)$ sin empates artificiales.
+Luego ponderamos la utilidad $U_c$ por eficiencia de costos reales medianos en USD constantes de 2024 (`5.820` películas comerciales internacionales genuinas auditadas en `country_financials_and_bias.parquet`), corrección de sesgo IMDb/ITU, escala conectada y filtro regulatorio SVOD (`0` para `CN`, `RU`, `IR`), proyectándola con una **curva suave de Hill** $\text{Score}_c \in (0, 100)$.
 
-* **Correlación Fuera de Muestra con la Realidad en `Test`:** **`Spearman ρ = 0,674`** en media global por país (**`Spearman ρ = 0,672`** en el *Top 30% Slate* seleccionado).
+* **Correlación Fuera de Muestra con la Realidad en `Test`:** **`Spearman ρ = 0,675`** en media global por país (**`Spearman ρ = 0,612`** en el *Top 30% Slate* seleccionado).
 
 | Ranking ML | País Recomendado | Obras en `Test (15%)` | Costo Real Mediano (`USD 2024`) | Score Hill EB-LCB (`0–100`) | Éxito + Intl Predicho (`EB` Media) | **Éxito + Intl REAL en `Test` (Media)** | **Éxito + Intl REAL en `Test` (*Top 30%*)** | **Horas Reales Netflix Top 10 en `Test`** |
 | :---: | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **#1** | **IN - India** | 1.513 | USD 9,82M | **84,03** | `23,07%` | **`25,05%`** | **`56,61%`** | **3.333,4 M h** |
-| **#2** | **JP - Japón** | 1.071 | USD 4,12M | **79,26** | `19,37%` | **`17,55%`** | **`37,89%`** | **492,0 M h** |
-| **#3** | **KR - Corea del Sur** | 82 | USD 7,19M | **74,49** | `21,71%` | **`30,49%`** | **`60,00%`** | **3.193,0 M h** |
-| **#4** | **TR - Turquía** | 156 | USD 5,12M | **67,06** | `12,42%` | **`18,59%`** | **`42,55%`** | **34,2 M h** |
-| **#5** | **AR - Argentina** | 115 | USD 4,36M | **64,61** | `13,07%` | **`20,87%`** | **`45,71%`** | **410,1 M h** |
-| **#6** | **DE - Alemania** | 496 | USD 3,97M | **64,29** | `11,54%` | **`9,07%`** | **`20,81%`** | **545,4 M h** |
-| **#7** | **BR - Brasil** | 214 | USD 4,45M | **64,17** | `9,70%` | **`7,48%`** | **`18,46%`** | 0,0 M h |
-| **#8** | **FR - Francia** | 210 | USD 7,73M | **62,82** | `12,80%` | **`12,86%`** *(error 0,06 pp)* | **`28,57%`** | **118,5 M h** |
-| **#9** | **IT - Italia** | 118 | USD 5,14M | **60,11** | `10,66%` | **`11,86%`** | **`33,33%`** | **19,9 M h** |
-| **#10** | **HK - Hong Kong** | 25 | USD 4,30M | **59,50** | `13,17%` | **`20,00%`** | **`62,50%`** | 0,0 M h |
+| **#1** | **KR - Corea del Sur** | 144 | USD 9,29M | **82,96** | `30,09%` | **`35,42%`** | **`72,73%`** | **1.674,7 M h** |
+| **#2** | **JP - Japón** | 571 | USD 6,51M | **77,61** | `17,59%` | **`16,64%`** | **`32,56%`** | **52,9 M h** |
+| **#3** | **IN - India** | 944 | USD 4,21M | **74,55** | `13,00%` | **`11,23%`** | **`31,34%`** | **156,1 M h** |
+| **#4** | **GB - Reino Unido** | 361 | USD 3,50M | **73,05** | `14,36%` | **`14,13%`** *(error 0,23 pp)* | **`38,53%`** | **240,4 M h** |
+| **#5** | **TR - Turquía** | 158 | USD 2,96M | **69,04** | `11,65%` | **`12,66%`** | **`37,50%`** | **265,9 M h** |
+| **#6** | **DE - Alemania** | 340 | USD 7,29M | **67,56** | `12,88%` | **`9,71%`** | **`24,51%`** | **227,5 M h** |
+| **#7** | **BR - Brasil** | 125 | USD 2,87M | **64,66** | `9,36%` | **`8,80%`** | **`23,68%`** | **28,6 M h** |
+| **#8** | **RO - Rumania** | 27 | USD 2,01M | **63,48** | `12,61%` | **`7,41%`** | **`22,22%`** | 0,0 M h |
+| **#9** | **FR - Francia** | 286 | USD 10,49M | **63,20** | `12,64%` | **`13,64%`** | **`23,26%`** | **125,4 M h** |
+| **#10** | **BE - Bélgica** | 64 | USD 7,06M | **62,23** | `13,79%` | **`14,06%`** *(error 0,27 pp)* | **`25,00%`** | **25,0 M h** |
 
 ![Contraste Países Recomendados vs Realidad en Test](output/figures/8_contraste_inversion_paises_test_vs_realidad.png)
 

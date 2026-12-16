@@ -2904,3 +2904,164 @@ body {
 .minimal-drawer-body {
   padding-top: 18px;
 }
+
+/* ------------------------------------------------------------------------------
+   REDISEÑO MINIMALISTA v14.1: INVERSIÓN GLOBAL EN 4 VISTAS + ANIMACIÓN ML
+------------------------------------------------------------------------------ */
+.hero-banner {
+  margin-bottom: -14px;
+}
+
+.minimal-biz-header {
+  margin-bottom: 16px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.minimal-biz-header .business-title {
+  font-size: 26px;
+  letter-spacing: -0.5px;
+  margin-bottom: 4px;
+}
+
+.minimal-biz-header .business-subtitle {
+  font-size: 13.5px;
+  color: #8b949e;
+}
+
+.biz-subnav {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  background: #141414;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  padding: 5px;
+  border-radius: 10px;
+  margin-bottom: 22px;
+}
+
+.biz-subnav-btn {
+  background: transparent;
+  border: none;
+  color: rgba(255, 255, 255, 0.62);
+  font-size: 13px;
+  font-weight: 600;
+  padding: 8px 16px;
+  border-radius: 7px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.biz-subnav-btn:hover {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.biz-subnav-btn.active {
+  background: #ffffff;
+  color: #0d0d0d;
+  font-weight: 700;
+}
+
+.biz-view-pane {
+  display: none;
+  animation: minimalPaneIn 0.22s ease-out;
+}
+
+.biz-view-pane.active {
+  display: block;
+}
+
+@keyframes minimalPaneIn {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.decision-metric-box {
+  background: #171717;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-left: none;
+  border-radius: 8px;
+}
+
+.minimal-table-toolbar {
+  padding: 16px 20px;
+  background: #121212;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.minimal-table-footer {
+  padding: 10px 20px;
+  background: #121212;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  text-align: center;
+}
+
+.btn-minimal-ghost {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: #cbd5e1;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 6px 13px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.btn-minimal-ghost:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+}
+
+#exec-ranking-table:not(.show-tech-cols) .tech-col {
+  display: none;
+}
+
+/* Animación de carga al clickear "Predecir con Modelos ML" */
+.btn-ml-loading {
+  opacity: 0.85;
+  pointer-events: none;
+}
+
+.ml-spinner {
+  display: inline-block;
+  width: 13px;
+  height: 13px;
+  border: 2px solid rgba(0, 0, 0, 0.25);
+  border-top-color: #000000;
+  border-radius: 50%;
+  animation: mlSpin 0.65s linear infinite;
+  vertical-align: -2px;
+  margin-right: 6px;
+}
+
+@keyframes mlSpin {
+  to { transform: rotate(360deg); }
+}
+
+.ml-sim-skeleton {
+  background: linear-gradient(90deg, #161616 25%, #222222 50%, #161616 75%);
+  background-size: 200% 100%;
+  animation: mlPulseShimmer 1.1s ease-in-out infinite;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 8px;
+  padding: 18px 14px;
+  text-align: center;
+  color: #94a3b8;
+  font-size: 12px;
+}
+
+@keyframes mlPulseShimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+.ml-output-ready {
+  animation: minimalPaneIn 0.28s cubic-bezier(0.2, 1, 0.3, 1);
+}

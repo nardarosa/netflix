@@ -7,33 +7,33 @@
 
 | País | Títulos | Rating Bayes | Rating Lift | Regiones | Reach Lift | Top 10 Netflix | Horas (M) | Recomendación Estratégica |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
-| **KR - Corea del Sur** | 542 | 6.89 | +0.38 | 18.85 | +5.26 | 94.0 | 7202.6 M | *Tier 1 Global Hub (Invertir en Estudio Propio)* |
-| **RO - Rumania** | 60 | 6.85 | +0.34 | 10.22 | -3.37 | 2.0 | 0.0 M | *Joya Escondida Low-Cost (First-Look Deals & Licencias)* |
-| **RS - Serbia** | 81 | 6.79 | +0.28 | 7.53 | -6.06 | 0.0 | 0.0 M | *Joya Escondida Low-Cost (First-Look Deals & Licencias)* |
-| **IL - Israel** | 45 | 6.77 | +0.26 | 11.02 | -2.57 | 2.0 | 0.0 M | *Co-Producción Estratégica en Mercado Maduro* |
-| **CA - Canadá** | 78 | 6.77 | +0.26 | 4.9 | -8.69 | 1.0 | 0.0 M | *Co-Producción Estratégica en Mercado Maduro* |
-| **BD - Bangladesh** | 41 | 6.77 | +0.26 | 2.37 | -11.22 | 0.0 | 0.0 M | *Joya Escondida Low-Cost (First-Look Deals & Licencias)* |
-| **GR - Grecia** | 57 | 6.75 | +0.24 | 2.19 | -11.4 | 0.0 | 0.0 M | *Joya Escondida Low-Cost (First-Look Deals & Licencias)* |
-| **HK - Hong Kong** | 173 | 6.73 | +0.22 | 15.45 | +1.86 | 20.0 | 159.4 M | *Tier 1 Global Hub (Invertir en Estudio Propio)* |
-| **PT - Portugal** | 61 | 6.73 | +0.22 | 5.64 | -7.95 | 1.0 | 0.0 M | *Co-Producción Estratégica en Mercado Maduro* |
-| **IS - Islandia** | 31 | 6.72 | +0.21 | 16.58 | +2.99 | 0.0 | 0.0 M | *Tier 1 Global Hub (Invertir en Estudio Propio)* |
-| **LT - Lituania** | 32 | 6.71 | +0.2 | 7.31 | -6.28 | 1.0 | 0.0 M | *Joya Escondida Low-Cost (First-Look Deals & Licencias)* |
-| **SI - Eslovenia** | 25 | 6.71 | +0.2 | 5.56 | -8.03 | 0.0 | 0.0 M | *Joya Escondida Low-Cost (First-Look Deals & Licencias)* |
-| **TH - Tailandia** | 76 | 6.7 | +0.19 | 13.59 | -0.0 | 8.0 | 1.4 M | *Joya Escondida Low-Cost (First-Look Deals & Licencias)* |
-| **CN - China** | 1,017 | 6.7 | +0.19 | 11.7 | -1.89 | 29.0 | 26.4 M | *Mercado Restringido (Sin SVOD Directo • Solo Licencias Selectivas)* |
-| **TW - Taiwán** | 37 | 6.7 | +0.19 | 6.05 | -7.54 | 1.0 | 0.0 M | *Joya Escondida Low-Cost (First-Look Deals & Licencias)* |
-| **CL - Chile** | 30 | 6.69 | +0.18 | 8.63 | -4.96 | 0.0 | 0.0 M | *Joya Escondida Low-Cost (First-Look Deals & Licencias)* |
-| **ID - Indonesia** | 225 | 6.69 | +0.18 | 5.21 | -8.38 | 15.0 | 13.1 M | *Joya Escondida Low-Cost (First-Look Deals & Licencias)* |
-| **CZ - República Checa** | 94 | 6.68 | +0.17 | 9.32 | -4.27 | 10.0 | 0.0 M | *Joya Escondida Low-Cost (First-Look Deals & Licencias)* |
-| **CO - Colombia** | 36 | 6.68 | +0.17 | 6.64 | -6.95 | 1.0 | 0.0 M | *Joya Escondida Low-Cost (First-Look Deals & Licencias)* |
-| **HR - Croacia** | 48 | 6.68 | +0.17 | 5.5 | -8.09 | 2.0 | 0.0 M | *Joya Escondida Low-Cost (First-Look Deals & Licencias)* |
-| **AU - Australia** | 65 | 6.67 | +0.16 | 4.68 | -8.91 | 4.0 | 0.0 M | *Co-Producción Estratégica en Mercado Maduro* |
-| **NO - Noruega** | 166 | 6.66 | +0.15 | 11.7 | -1.89 | 6.0 | 201.7 M | *Co-Producción Estratégica en Mercado Maduro* |
-| **HU - Hungría** | 94 | 6.66 | +0.15 | 8.82 | -4.77 | 7.0 | 0.0 M | *Joya Escondida Low-Cost (First-Look Deals & Licencias)* |
-| **FI - Finlandia** | 104 | 6.66 | +0.15 | 7.57 | -6.02 | 2.0 | 0.0 M | *Co-Producción Estratégica en Mercado Maduro* |
-| **EE - Estonia** | 64 | 6.66 | +0.15 | 6.83 | -6.76 | 2.0 | 0.0 M | *Joya Escondida Low-Cost (First-Look Deals & Licencias)* |
-| **BE - Bélgica** | 52 | 6.66 | +0.15 | 5.37 | -8.22 | 0.0 | 0.0 M | *Co-Producción Estratégica en Mercado Maduro* |
-| **MY - Malasia** | 32 | 6.65 | +0.14 | 4.25 | -9.34 | 4.0 | 0.0 M | *Joya Escondida Low-Cost (First-Look Deals & Licencias)* |
-| **DK - Dinamarca** | 211 | 6.63 | +0.12 | 14.02 | +0.43 | 5.0 | 107.9 M | *Tier 1 Global Hub (Invertir en Estudio Propio)* |
-| **AR - Argentina** | 841 | 6.62 | +0.11 | 16.93 | +3.34 | 80.0 | 1844.3 M | *Tier 1 Global Hub (Invertir en Estudio Propio)* |
-| **IT - Italia** | 714 | 6.6 | +0.09 | 10.69 | -2.9 | 42.0 | 305.1 M | *Co-Producción Estratégica en Mercado Maduro* |
+| **KR - Corea del Sur** | 955 | 6.88 | +0.37 | 19.54 | +5.95 | 213.0 | 9662.3 M | *Tier 1 Global Hub (Invertir en Estudio Propio)* |
+| **IL - Israel** | 150 | 6.79 | +0.28 | 13.11 | -0.48 | 5.0 | 31.3 M | *Co-Producción Estratégica en Mercado Maduro* |
+| **BD - Bangladesh** | 90 | 6.79 | +0.28 | 4.89 | -8.7 | 0.0 | 0.0 M | *Joya Escondida Low-Cost (First-Look Deals & Licencias)* |
+| **UA - Ucrania** | 152 | 6.77 | +0.26 | 11.76 | -1.83 | 8.0 | 0.0 M | *Joya Escondida Low-Cost (First-Look Deals & Licencias)* |
+| **RS - Serbia** | 150 | 6.77 | +0.26 | 9.0 | -4.59 | 2.0 | 0.0 M | *Joya Escondida Low-Cost (First-Look Deals & Licencias)* |
+| **IS - Islandia** | 63 | 6.74 | +0.23 | 17.68 | +4.09 | 1.0 | 7.9 M | *Co-Producción Estratégica en Mercado Maduro* |
+| **CH - Suiza** | 89 | 6.71 | +0.2 | 12.56 | -1.03 | 0.0 | 0.0 M | *Co-Producción Estratégica en Mercado Maduro* |
+| **EE - Estonia** | 41 | 6.71 | +0.2 | 5.93 | -7.66 | 1.0 | 0.0 M | *Joya Escondida Low-Cost (First-Look Deals & Licencias)* |
+| **RO - Rumania** | 187 | 6.7 | +0.19 | 10.73 | -2.86 | 9.0 | 33.9 M | *Joya Escondida Low-Cost (First-Look Deals & Licencias)* |
+| **GR - Grecia** | 166 | 6.7 | +0.19 | 8.02 | -5.57 | 5.0 | 0.0 M | *Joya Escondida Low-Cost (First-Look Deals & Licencias)* |
+| **LT - Lituania** | 26 | 6.69 | +0.18 | 6.08 | -7.51 | 1.0 | 0.0 M | *Joya Escondida Low-Cost (First-Look Deals & Licencias)* |
+| **TW - Taiwán** | 172 | 6.68 | +0.17 | 10.34 | -3.25 | 11.0 | 62.0 M | *Joya Escondida Low-Cost (First-Look Deals & Licencias)* |
+| **NZ - Nueva Zelanda** | 87 | 6.67 | +0.16 | 13.98 | +0.39 | 0.0 | 0.0 M | *Co-Producción Estratégica en Mercado Maduro* |
+| **TH - Tailandia** | 195 | 6.67 | +0.16 | 12.46 | -1.13 | 28.0 | 8.1 M | *Joya Escondida Low-Cost (First-Look Deals & Licencias)* |
+| **BR - Brasil** | 872 | 6.67 | +0.16 | 9.11 | -4.48 | 35.0 | 1059.0 M | *Tier 1 Global Hub (Invertir en Estudio Propio)* |
+| **PT - Portugal** | 156 | 6.67 | +0.16 | 7.87 | -5.72 | 2.0 | 19.9 M | *Joya Escondida Low-Cost (First-Look Deals & Licencias)* |
+| **HR - Croacia** | 111 | 6.67 | +0.16 | 7.86 | -5.73 | 2.0 | 0.0 M | *Joya Escondida Low-Cost (First-Look Deals & Licencias)* |
+| **PK - Pakistán** | 81 | 6.66 | +0.15 | 7.89 | -5.7 | 0.0 | 0.0 M | *Joya Escondida Low-Cost (First-Look Deals & Licencias)* |
+| **CZ - República Checa** | 239 | 6.65 | +0.14 | 11.21 | -2.38 | 20.0 | 18.2 M | *Joya Escondida Low-Cost (First-Look Deals & Licencias)* |
+| **VN - Vietnam** | 77 | 6.65 | +0.14 | 8.74 | -4.85 | 14.0 | 0.0 M | *Joya Escondida Low-Cost (First-Look Deals & Licencias)* |
+| **JP - Japón** | 4,389 | 6.64 | +0.13 | 14.92 | +1.33 | 185.0 | 760.6 M | *Tier 1 Global Hub (Invertir en Estudio Propio)* |
+| **NO - Noruega** | 263 | 6.64 | +0.13 | 14.88 | +1.29 | 17.0 | 476.7 M | *Tier 1 Global Hub (Invertir en Estudio Propio)* |
+| **CN - China** | 1,057 | 6.64 | +0.13 | 13.56 | -0.03 | 49.0 | 52.2 M | *Mercado Restringido (Sin SVOD Directo • Solo Licencias Selectivas)* |
+| **AT - Austria** | 146 | 6.64 | +0.13 | 13.52 | -0.07 | 5.0 | 75.6 M | *Co-Producción Estratégica en Mercado Maduro* |
+| **DE - Alemania** | 2,362 | 6.64 | +0.13 | 11.07 | -2.52 | 86.0 | 1430.1 M | *Tier 1 Global Hub (Invertir en Estudio Propio)* |
+| **CO - Colombia** | 126 | 6.64 | +0.13 | 9.59 | -4.0 | 10.0 | 1545.0 M | *Joya Escondida Low-Cost (First-Look Deals & Licencias)* |
+| **BG - Bulgaria** | 90 | 6.63 | +0.12 | 7.79 | -5.8 | 1.0 | 0.0 M | *Joya Escondida Low-Cost (First-Look Deals & Licencias)* |
+| **ID - Indonesia** | 448 | 6.63 | +0.12 | 7.79 | -5.8 | 42.0 | 77.7 M | *Joya Escondida Low-Cost (First-Look Deals & Licencias)* |
+| **SG - Singapur** | 32 | 6.62 | +0.11 | 9.53 | -4.06 | 3.0 | 0.0 M | *Co-Producción Estratégica en Mercado Maduro* |
+| **MY - Malasia** | 110 | 6.62 | +0.11 | 6.97 | -6.62 | 10.0 | 8.1 M | *Joya Escondida Low-Cost (First-Look Deals & Licencias)* |

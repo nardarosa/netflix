@@ -26,7 +26,7 @@ from config import PARQUET_DIR, REPORTS_DIR
 from src.stage5_recommender import CrossBorderRecommender
 
 
-def run_offline_recommender_benchmark(max_users: int = 400, k: int = 10) -> dict:
+def run_offline_recommender_benchmark(max_users: int = 250, k: int = 10) -> dict:
     rec = CrossBorderRecommender()
     df = rec.df
 

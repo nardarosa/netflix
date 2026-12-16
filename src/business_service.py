@@ -206,12 +206,25 @@ def build_dynamic_potential_countries(con) -> dict:
         n_time = int(con.execute(f"SELECT COUNT(*) FROM '{basics_p.as_posix()}' WHERE startYear BETWEEN 1970 AND 2024 AND runtimeMinutes BETWEEN 40 AND 240").fetchone()[0]) if basics_p.exists() else 384500
         n_rat = int(con.execute(f"SELECT COUNT(*) FROM '{ratings_p.as_posix()}' WHERE numVotes >= 25").fetchone()[0]) if ratings_p.exists() else 172701
 
+    # Calcular conteos reales del filtro 100% Internacional (exclusión de EE. UU. / Hollywood) para la Cascada de Depuración
+    intl_counts_row = con.execute(f"""
+        SELECT
+            SUM(CASE WHEN domestic_region NOT IN ('US', 'UNKNOWN', 'XWW', 'XWG') THEN 1 ELSE 0 END) AS intl_master,
+            SUM(CASE WHEN domestic_region NOT IN ('US', 'UNKNOWN', 'XWW', 'XWG') AND numVotes >= 500 THEN 1 ELSE 0 END) AS intl_platform_500,
+            SUM(CASE WHEN domestic_region NOT IN ('US', 'UNKNOWN', 'XWW', 'XWG') AND in_netflix_top10 = 1 THEN 1 ELSE 0 END) AS intl_top10
+        FROM '{master_p.as_posix()}'
+    """).fetchone()
+    n_intl_master = int(intl_counts_row[0] or 74000)
+    n_intl_platform = int(intl_counts_row[1] or 38000)
+    n_intl_top10 = int(intl_counts_row[2] or 2400)
+
     waterfall_funnel = [
         {"etapa": "1. Universo IMDb Basics Inicial", "filas": n_basics, "pct_retenido": 100.0, "detalle": "Películas y series no adultas en base bruta"},
         {"etapa": "2. Filtro de Duración y Temporalidad", "filas": n_time, "pct_retenido": round(n_time * 100.0 / max(1, n_basics), 1), "detalle": "Estrenos 1970–2024 con metraje estándar (40–240 min)"},
         {"etapa": "3. Cruce con Ratings Verificados", "filas": n_rat, "pct_retenido": round(n_rat * 100.0 / max(1, n_basics), 1), "detalle": "Títulos con evaluación de audiencia registrada"},
-        {"etapa": "4. Filtro Anti-Ruido (≥100 votos + Bayes + TMDB)", "filas": total_master, "pct_retenido": round(total_master * 100.0 / max(1, n_basics), 2), "detalle": "Catálogo maestro 1:1 libre de sesgo por pocos votos"},
-        {"etapa": "5. Desambiguación Canónica Top 10 Streaming", "filas": total_top10, "pct_retenido": round(total_top10 * 100.0 / max(1, n_basics), 2), "detalle": "Éxitos únicos verificados en horas del Netflix Top 10"}
+        {"etapa": "4. Catálogo Maestro 1:1 (≥100 votos + Bayes)", "filas": total_master, "pct_retenido": round(total_master * 100.0 / max(1, n_basics), 2), "detalle": "Join canónico sin homónimos ni sesgo por pocos votos"},
+        {"etapa": "5. Filtro 100% Internacional (Exclusión EE. UU.)", "filas": n_intl_master, "pct_retenido": round(n_intl_master * 100.0 / max(1, n_basics), 2), "detalle": f"Elimina Hollywood ({total_master - n_intl_master:,} obras US) • {n_intl_platform:,} activas en plataforma"},
+        {"etapa": "6. Éxitos Internacionales en Netflix Top 10", "filas": n_intl_top10, "pct_retenido": round(n_intl_top10 * 100.0 / max(1, n_basics), 2), "detalle": "Obras no-estadounidenses verificadas en rankings oficiales de horas vistas"}
     ]
 
     # Calcular dinámicamente la Evolución Histórica por Eras Tecnológicas sobre master.parquet
@@ -264,61 +277,105 @@ def build_dynamic_potential_countries(con) -> dict:
 
 
 def optimize_capex_portfolio(biz_data: dict, budget_m: float = 150.0, strategy_mode: str = "balanced") -> dict:
-    # Excluir mercados anglosajones saturados Y jurisdicciones bloqueadas regulatoriamente (CN, RU, IR, KP, BY)
+    """
+    Optimizador de Portafolio CAPEX Multi-País con Capacidad Real de Absorción Industrial:
+    - Excluye mercados anglosajones saturados (US/GB) y jurisdicciones bloqueadas (CN, RU, IR, KP, BY).
+    - Pondera potencial ajustado por sesgo ITU, score predictivo ML v14, eficiencia real verificada en Top 10
+      y escala industrial instalada del país.
+    - Impone topes físicos de absorción anual por industria local para jamás saturar micro-mercados
+      (ej. evita asignar 20–35 obras a mercados pequeños como Islandia o Rumania), redistribuyendo el
+      excedente hacia polos con capacidad instalada real.
+    """
+    import math as _math
     excluded_codes = {"US", "GB"}.union(RESTRICTED_SVOD_MARKETS)
     ranking = [r for r in biz_data["ranking"] if r.get("codigo_pais") not in excluded_codes]
     total_budget = float(budget_m)
 
     scored = []
-    for r in ranking[:18]:
+    for r in ranking[:24]:
+        n_dec = float(r.get("total_titulos") or 30.0)
+        # Exigir capacidad mínima industrial (>= 45 obras en la década) para carteras institucionales de CAPEX
+        if n_dec < 45 and strategy_mode != "efficiency":
+            continue
+        if n_dec < 35:
+            continue
+
         pot = float(r.get("bias_adjusted_score") or r.get("potential_score") or 65.0) / 100.0
-        eff = min(1.0, float(r.get("eficiencia_horas_por_usd_m") or 4.5) / 35.0)
-        dub = min(1.0, float(r.get("multiplicador_doblaje") or 2.0) / 4.0)
-        is_hub = "Tier 1" in str(r.get("estrategia_netflix", ""))
+        ml_s = float(r.get("ml_investment_score") or (pot * 80.0)) / 100.0
+        eff = min(1.0, float(r.get("eficiencia_horas_por_usd_m") or 2.5) / 18.0)
+        dub = min(1.0, float(r.get("multiplicador_doblaje") or 2.0) / 3.8)
+        scale_ind = min(1.0, _math.log10(max(10.0, n_dec)) / 3.3)
+        strat_str = str(r.get("estrategia_netflix", ""))
+        is_hub = "Tier 1" in strat_str
+        is_gem = "Joya" in strat_str
 
         if strategy_mode == "efficiency":
-            utility = 0.30 * pot + 0.55 * eff + 0.15 * dub
+            utility = 0.25 * pot + 0.20 * ml_s + 0.35 * eff + 0.10 * dub + 0.10 * scale_ind + (0.05 if is_gem else 0.0)
         elif strategy_mode == "scale":
-            utility = 0.65 * pot + 0.20 * eff + 0.15 * dub + (0.18 if is_hub else 0.0)
+            utility = 0.35 * pot + 0.28 * ml_s + 0.12 * eff + 0.10 * dub + 0.15 * scale_ind + (0.14 if is_hub else 0.0)
         else:
-            utility = 0.48 * pot + 0.37 * eff + 0.15 * dub + (0.08 if is_hub else 0.0)
+            utility = 0.32 * pot + 0.25 * ml_s + 0.22 * eff + 0.10 * dub + 0.11 * scale_ind + (0.08 if is_hub else 0.0)
         scored.append((utility, r))
 
     scored.sort(key=lambda x: x[0], reverse=True)
     selected = scored[:5]
 
-    raw_weights = np.array([u ** 1.6 for u, _ in selected], dtype=float)
-    weights = raw_weights / raw_weights.sum()
-    max_cap = 0.38
-    for _ in range(3):
-        over = weights > max_cap
+    raw_weights = np.array([u ** 1.8 for u, _ in selected], dtype=float)
+    weights = raw_weights / max(1e-9, raw_weights.sum())
+
+    # Tope de concentración por país (38%) + Tope físico de absorción industrial local (máx ~12% del volumen decenal del país)
+    cost_units = np.array([max(1.4, float(r.get("median_budget_usd_m") or 4.5)) for _, r in selected], dtype=float)
+    max_titles_caps = np.array([
+        max(3, min(28, int(round(float(r.get("total_titulos") or 40.0) * 0.11))))
+        for _, r in selected
+    ], dtype=float)
+    max_weight_caps = np.minimum(0.38, (max_titles_caps * cost_units) / max(1.0, total_budget))
+    # Si el presupuesto total supera la suma de topes de los 5 elegidos, escalar proporcionalmente hacia los de mayor escala
+    if max_weight_caps.sum() < 1.0:
+        scale_shares = np.array([_math.log1p(float(r.get("total_titulos") or 40.0)) for _, r in selected], dtype=float)
+        max_weight_caps = np.minimum(0.45, max_weight_caps + (1.05 - max_weight_caps.sum()) * (scale_shares / scale_shares.sum()))
+
+    for _ in range(6):
+        over = weights > max_weight_caps
         if not np.any(over):
             break
-        excess = (weights[over] - max_cap).sum()
-        weights[over] = max_cap
-        under = ~over
+        excess = (weights[over] - max_weight_caps[over]).sum()
+        weights[over] = max_weight_caps[over]
+        under = ~over & (weights < max_weight_caps - 1e-4)
         if np.any(under):
-            weights[under] += excess * (weights[under] / weights[under].sum())
+            room = max_weight_caps[under] - weights[under]
+            weights[under] += excess * (room / max(1e-9, room.sum()))
+    weights = weights / max(1e-9, weights.sum())
 
     allocations = []
     total_titles = 0
     total_hours = 0
-    for w, (_, r) in zip(weights, selected):
+    for idx_sel, (w, (_, r)) in enumerate(zip(weights, selected)):
         usd_alloc = round(total_budget * float(w), 1)
-        cost_unit = max(1.2, float(r.get("median_budget_usd_m") or 4.5))
+        cost_unit = float(cost_units[idx_sel])
         est_titles = max(1, int(round(usd_alloc / cost_unit)))
-        reach_f = float(r.get("promedio_regiones", 13.6)) / 13.6
-        qual_f = float(r.get("rating_bayesiano_medio", 6.51)) / 6.51
-        eff_boost = min(2.6, max(0.8, 8.0 / cost_unit))
-        est_hours = int(round(usd_alloc * 4.8 * eff_boost * reach_f * qual_f))
-        is_hub = "Tier 1" in str(r.get("estrategia_netflix", ""))
+
+        # Proyección de horas con rendimientos marginales decrecientes anclada a la eficiencia empírica real
+        emp_eff_h_per_m = float(r.get("eficiencia_horas_por_usd_m") or 2.8)
+        bounded_eff = min(14.5, max(1.8, emp_eff_h_per_m))
+        diminishing_factor = est_titles ** -0.12
+        est_hours = int(round(usd_alloc * bounded_eff * diminishing_factor * 1.15))
+
+        strat_str = str(r.get("estrategia_netflix", ""))
+        n_dec_r = float(r.get("total_titulos") or 40.0)
+        if "Tier 1" in strat_str or ("Exportación Regional" in strat_str and n_dec_r >= 220):
+            rol_label = "Escenario A • Hub Propio"
+        elif "Co-Producción" in strat_str or float(cost_unit) >= 5.0:
+            rol_label = "Co-Producción Madura"
+        else:
+            rol_label = "Escenario B • Licencias Low-Cost"
 
         total_titles += est_titles
         total_hours += est_hours
         allocations.append({
             "codigo_pais": r["codigo_pais"],
             "pais": r["pais"],
-            "rol_cartera": "Escenario A • Hub Propio" if is_hub else "Escenario B • Licencias / Joyas",
+            "rol_cartera": rol_label,
             "genero_recomendado": r.get("genero_insignia", "Drama"),
             "pct_presupuesto": round(float(w) * 100, 1),
             "usd_millones": usd_alloc,
@@ -327,6 +384,8 @@ def optimize_capex_portfolio(biz_data: dict, budget_m: float = 150.0, strategy_m
             "horas_proyectadas_m": est_hours,
             "potencial_ajustado": r.get("bias_adjusted_score")
         })
+
+    allocations.sort(key=lambda x: x["usd_millones"], reverse=True)
 
     hollywood_equiv_titles = max(1, int(round(total_budget / 22.0)))
     return {

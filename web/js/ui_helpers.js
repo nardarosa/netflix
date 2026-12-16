@@ -517,12 +517,12 @@ function renderMLRecommenderAndSimulator(ml) {
         </div>
         <div style="background:#191919; padding:8px; border-radius:5px; border:1px solid #2b2b2b;">
           <div style="font-size:10px; color:#888;">MAP / PR-AUC Ranking</div>
-          <strong style="color:#e50914; font-size:16px;">${h.map_pr_auc}</strong>
-          <div style="font-size:10px; color:#aaa;">400 usuarios reales</div>
+          <strong style="color:#f8fafc; font-size:16px;">${h.map_pr_auc}</strong>
+          <div style="font-size:10px; color:#aaa;">${rec.n_users || 250} usuarios reales</div>
         </div>
         <div style="background:#191919; padding:8px; border-radius:5px; border:1px solid #2b2b2b;">
           <div style="font-size:10px; color:#888;">Cobertura CF Catálogo</div>
-          <strong style="color:#ffc107; font-size:16px;">${rec.cf_catalog_projected_coverage_pct || 100}%</strong>
+          <strong style="color:#38bdf8; font-size:16px;">${rec.cf_catalog_projected_coverage_pct || 100}%</strong>
           <div style="font-size:10px; color:#aaa;">Películas + Series TV</div>
         </div>
       </div>
@@ -534,11 +534,12 @@ function renderMLRecommenderAndSimulator(ml) {
     const T = window.SWD_DARK_THEME;
     // Barras horizontales ordenadas: foco exclusivo en LambdaMART (#38BDF8), baselines en gris neutro (#475569)
     const namesMap = [
-      ["Baseline_Solo_Generos", "Solo Géneros", T.contextLight],
       ["Baseline_Popularidad", "Popularidad Global", T.contextLight],
+      ["Baseline_Solo_Generos", "Solo Géneros", T.contextLight],
       ["Solo_Contenido_y_Grafo", "Contenido + Grafo 2-Hop", T.contextLight],
-      ["Hibrido_NLP_Grafo_v5", "Híbrido v13 (LambdaMART)", T.accent]
+      ["Hibrido_NLP_Grafo_v5", "Híbrido v14 (LambdaMART)", T.accent]
     ];
+    const maxRecX = Math.max(7.2, (models.Hibrido_NLP_Grafo_v5.recall_at_10_pct || 6.25) * 1.24);
     Plotly.newPlot(prRecEl, [{
       type: "bar",
       orientation: "h",
@@ -552,8 +553,8 @@ function renderMLRecommenderAndSimulator(ml) {
       bargap: 0.28,
       paper_bgcolor: T.bg,
       plot_bgcolor: T.bg,
-      margin: { l: 150, r: 46, t: 10, b: 28 },
-      xaxis: { showticklabels: false, showgrid: false, zeroline: false, range: [0, 7.2] },
+      margin: { l: 150, r: 52, t: 10, b: 28 },
+      xaxis: { showticklabels: false, showgrid: false, zeroline: false, range: [0, maxRecX] },
       yaxis: { tickfont: { color: "#e2e8f0", size: 10.5 }, showgrid: false }
     }, { responsive: true, displayModeBar: false });
   }
@@ -572,8 +573,19 @@ function initLiveMLProjectSimulator() {
     };
   }
 
-  const runPrediction = async () => {
+  const runPrediction = async (isUserClick = false) => {
+    const origBtnHtml = "&#9889; Predecir con Modelos ML";
     try {
+      if (isUserClick) {
+        runBtn.classList.add("btn-ml-loading");
+        runBtn.innerHTML = `<span class="ml-spinner"></span>Calculando con XGBoost + LightGBM...`;
+        outBox.innerHTML = `
+          <div class="ml-sim-skeleton">
+            Ejecutando inferencia Country-Blind (Isotonic OOF + cotas Fréchet + TreeSHAP C++)...
+          </div>
+        `;
+      }
+
       const payload = {
         titleType: document.getElementById("ml-sim-type")?.value || "tvSeries",
         primary_genre: document.getElementById("ml-sim-g1")?.value || "Thriller",
@@ -587,21 +599,25 @@ function initLiveMLProjectSimulator() {
         multimarket_cast: Boolean(document.getElementById("ml-sim-bridge")?.checked),
         is_franchise_ip: Boolean(document.getElementById("ml-sim-ip")?.checked)
       };
-      const res = await fetch(`${CONFIG.API_BASE}/api/investment-model/predict`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload)
-      });
+
+      const minVisualWait = isUserClick ? new Promise(r => setTimeout(r, 380)) : Promise.resolve();
+      const [res] = await Promise.all([
+        fetch(`${CONFIG.API_BASE}/api/investment-model/predict`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        }),
+        minVisualWait
+      ]);
       const pred = await res.json();
       if (!pred || pred.error) return;
 
       const hubsHtml = (pred.recommended_hubs_for_project || []).slice(0, 4).map(h => `
-        <span style="background:#1c1c1c; border:1px solid #333; padding:3px 8px; border-radius:4px; font-size:11px;">
+        <span style="background:#1c1c1c; border:1px solid rgba(255,255,255,0.08); padding:3px 8px; border-radius:4px; font-size:11px;">
           <strong>${h.pais}</strong>: ~${h.exitos_internacionales_esperados_por_20m} hits esp. / USD 20M
         </span>
       `).join(" ");
 
-      // Barras TreeSHAP accesibles para daltonismo: Azul Cobalto (+) vs Ámbar (-) con signos +/- explícitos
       const shapHtml = (pred.treeshap_local_drivers || []).slice(0, 5).map(s => {
         const pos = s.shap_logodds >= 0;
         const barCol = pos ? "#38BDF8" : "#F59E0B";
@@ -610,7 +626,7 @@ function initLiveMLProjectSimulator() {
           <div style="display:grid; grid-template-columns:170px 1fr 60px; align-items:center; gap:8px; font-size:10.5px; margin-bottom:4px;">
             <span style="color:#cbd5e1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${s.factor}</span>
             <div style="background:#252525; height:6px; border-radius:3px; overflow:hidden;">
-              <div style="width:${pctW}%; height:100%; background:${barCol};"></div>
+              <div style="width:${pctW}%; height:100%; background:${barCol}; transition:width 0.35s ease;"></div>
             </div>
             <strong style="text-align:right; color:${barCol};">${pos ? '+' : ''}${s.shap_logodds}</strong>
           </div>
@@ -618,35 +634,40 @@ function initLiveMLProjectSimulator() {
       }).join("");
 
       outBox.innerHTML = `
-        <div style="background:#181818; border:1px solid #303030; border-radius:6px; padding:10px 12px;">
-          <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:8px; text-align:center; margin-bottom:8px;">
-            <div><div style="font-size:10px; color:#999;">P(Éxito • Chain M1)</div><strong style="font-size:17px; color:#e50914;">${pred.prob_success_pct}%</strong></div>
-            <div><div style="font-size:10px; color:#999;">P(Internacional • M2)</div><strong style="font-size:17px; color:#4cc9f0;">${pred.prob_international_pct}%</strong></div>
-            <div><div style="font-size:10px; color:#999;">Éxito Conjunto Exacto</div><strong style="font-size:17px; color:#46d369;">${pred.prob_joint_global_hit_pct}%</strong></div>
+        <div class="ml-output-ready" style="background:#181818; border:1px solid rgba(255,255,255,0.1); border-radius:8px; padding:12px 14px;">
+          <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:8px; text-align:center; margin-bottom:10px;">
+            <div><div style="font-size:10px; color:#94a3b8;">P(Éxito • Chain M1)</div><strong style="font-size:18px; color:#f8fafc;">${pred.prob_success_pct}%</strong></div>
+            <div><div style="font-size:10px; color:#94a3b8;">P(Internacional • M2)</div><strong style="font-size:18px; color:#38bdf8;">${pred.prob_international_pct}%</strong></div>
+            <div><div style="font-size:10px; color:#94a3b8;">Éxito Conjunto (M1 &cap; M2)</div><strong style="font-size:18px; color:#46d369;">${pred.prob_joint_global_hit_pct}%</strong></div>
           </div>
-          <div style="font-size:11.5px; color:#ffd54f; font-weight:700; margin-bottom:6px;">Dictamen ML: ${pred.verdict}</div>
-          ${shapHtml ? `<div style="border-top:1px solid #292929; padding-top:6px; margin-bottom:7px;"><div style="font-size:10px; color:#999; text-transform:uppercase; margin-bottom:4px;">🔍 Explicabilidad Local TreeSHAP (Log-Odds):</div>${shapHtml}</div>` : ""}
-          <div style="font-size:11px; color:#aaa; display:flex; flex-wrap:wrap; gap:6px;">Mejor retorno por USD 20M: ${hubsHtml}</div>
+          <div style="font-size:11.5px; color:#f59e0b; font-weight:700; margin-bottom:8px;">Dictamen ML: ${pred.verdict}</div>
+          ${shapHtml ? `<div style="border-top:1px solid rgba(255,255,255,0.07); padding-top:8px; margin-bottom:8px;"><div style="font-size:10px; color:#94a3b8; text-transform:uppercase; margin-bottom:5px;">Explicabilidad Local TreeSHAP (Log-Odds):</div>${shapHtml}</div>` : ""}
+          <div style="font-size:11px; color:#94a3b8; display:flex; flex-wrap:wrap; gap:6px; align-items:center;">Mejor retorno por USD 20M: ${hubsHtml}</div>
         </div>
       `;
     } catch (err) {
       console.warn("[ML Simulator] Error:", err);
+    } finally {
+      runBtn.classList.remove("btn-ml-loading");
+      runBtn.innerHTML = origBtnHtml;
     }
   };
 
-  runBtn.onclick = runPrediction;
-  runPrediction();
+  runBtn.onclick = () => runPrediction(true);
+  runPrediction(false);
 }
 
 function openMLModelsDrawer() {
-  const drawer = document.getElementById("drawer-ml-models");
-  if (drawer) {
-    drawer.open = true;
+  if (typeof switchBusinessSubView === "function") {
+    switchBusinessSubView("mllab");
+  }
+  const mlSec = document.getElementById("ml-models-lab-section");
+  if (mlSec) {
     setTimeout(() => {
       if (typeof Plotly !== "undefined") {
-        drawer.querySelectorAll(".js-plotly-plot").forEach(el => Plotly.Plots.resize(el));
+        mlSec.querySelectorAll(".js-plotly-plot").forEach(el => Plotly.Plots.resize(el));
       }
-      drawer.scrollIntoView({ behavior: "smooth", block: "start" });
+      mlSec.scrollIntoView({ behavior: "smooth", block: "start" });
     }, 60);
   }
 }

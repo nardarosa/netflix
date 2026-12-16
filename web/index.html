@@ -117,18 +117,7 @@
         <div class="hero-fade-bottom"></div>
       </section>
 
-      <!-- FILTRO MINIMALISTA DE EXPLORACIÓN -->
-      <div class="home-mood-bar" id="home-mood-bar">
-        <div class="mood-pills-left">
-          <button class="mood-pill active" data-mood="all">Todo</button>
-          <button class="mood-pill" data-mood="non_anglo_gems">Internacional</button>
-          <button class="mood-pill" data-mood="top10_hits">Top 10</button>
-          <button class="mood-pill" data-mood="short_intense">Menos de 100 min</button>
-          <button class="mood-pill" data-mood="mind_bending">Tramas complejas</button>
-        </div>
-      </div>
-
-      <!-- CONTENEDOR DE CARRUSELES DINÁMICOS (CON SKELETONS DE CARGA INICIAL) -->
+      <!-- CONTENEDOR DE CARRUSELES DINÁMICOS (100% INTERNACIONAL, SIN BARRA DE FILTROS) -->
       <div class="main-content" id="carousels-container">
         <div class="carousel-section">
           <div class="skeleton-shimmer" style="width:280px; height:22px; border-radius:4px; margin-bottom:16px;"></div>
@@ -236,24 +225,28 @@
   </section>
 
   <!-- =========================================================================
-       3. SECCIÓN EJECUTIVA MINIMALISTA: INVERSIÓN GLOBAL
+       3. SECCIÓN EJECUTIVA MINIMALISTA: INVERSIÓN GLOBAL (4 VISTAS ENFOCADAS)
        ========================================================================= -->
   <section class="section-business" id="section-business">
-    <div class="business-top-bar">
+    <div class="business-top-bar minimal-biz-header">
       <div>
-        <span class="decision-badge" style="background:transparent; border:1px solid rgba(255,255,255,0.2); color:#bbb;">ESTRATEGIA GLOBAL</span>
-        <h1 class="business-title" style="margin-top: 6px;">Dónde Invertir en Producción Internacional</h1>
+        <h1 class="business-title">Inversión en Producción Internacional</h1>
         <p class="business-subtitle">
-          Síntesis ejecutiva sobre 132.887 obras auditadas y modelos predictivos sin fuga. Los análisis técnicos se despliegan bajo demanda.
+          Catálogo depurado 100% internacional (sin EE. UU.), costos reales en USD constantes de 2024 (CPI-U) y modelos predictivos sin fuga.
         </p>
       </div>
       <div class="business-actions-bar">
-        <button class="btn-exec-print" style="border-color:#e50914; color:#fff; background:rgba(229,9,20,0.18);" onclick="if(typeof openMLModelsDrawer==='function'){openMLModelsDrawer();}">
-          Modelos ML &amp; PR-AUC
-        </button>
         <a href="/api/business/export-csv" class="btn-exec-export" download>Exportar CSV</a>
         <button class="btn-exec-print" onclick="window.print()">PDF</button>
       </div>
+    </div>
+
+    <!-- NAVEGACIÓN INTERNA MINIMALISTA: UN SOLO ESPACIO LIMPIO A LA VEZ -->
+    <div class="biz-subnav" id="biz-subnav" role="tablist">
+      <button class="biz-subnav-btn active" data-bizview="overview">Resumen y Mercados</button>
+      <button class="biz-subnav-btn" data-bizview="capex">Portafolio CAPEX</button>
+      <button class="biz-subnav-btn" data-bizview="mllab">Simulador y Modelos ML</button>
+      <button class="biz-subnav-btn" data-bizview="methodology">Causalidad y Depuración</button>
     </div>
 
     <!-- KPIS MACRO SECUNDARIOS OCULTOS DE LA VISTA PRINCIPAL -->
@@ -264,424 +257,435 @@
       <div class="exec-kpi-card"><div class="exec-kpi-value">2.45x</div></div>
     </div>
 
-    <!-- DICTAMEN EJECUTIVO LIMPIO -->
-    <div class="decision-card-hero minimal-decision-hero">
-      <div>
-        <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-bottom:4px;">
-          <span class="decision-badge" id="biz-recommended-strategy">TIER 1 GLOBAL HUB</span>
-        </div>
-        <h2 class="decision-country" id="biz-recommended-country">KR - Corea del Sur</h2>
-        <p style="color: #bbb; font-size: 14px; line-height: 1.6; max-width: 780px;" id="biz-justification">Cargando síntesis...</p>
-        
-        <div class="decision-metrics-grid minimal-metrics-inline">
-          <div class="decision-metric-box">
-            <div class="decision-metric-label">Calidad Bayesiana</div>
-            <div class="decision-metric-val" id="biz-metric-bayes">6.89</div>
+    <!-- =======================================================================
+         VISTA 1: RESUMEN EJECUTIVO, MAPA Y RANKING COMPACTO
+         ======================================================================= -->
+    <div class="biz-view-pane active" id="biz-pane-overview">
+      <div class="decision-card-hero minimal-decision-hero">
+        <div>
+          <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-bottom:4px;">
+            <span class="decision-badge" id="biz-recommended-strategy">TIER 1 GLOBAL HUB</span>
           </div>
-          <div class="decision-metric-box">
-            <div class="decision-metric-label">Alcance Medio</div>
-            <div class="decision-metric-val" id="biz-metric-reach">18.9 regiones</div>
-          </div>
-          <div class="decision-metric-box">
-            <div class="decision-metric-label">Horas Top 10</div>
-            <div class="decision-metric-val" id="biz-metric-hours">7,202.6 M</div>
-          </div>
-        </div>
-
-        <details class="minimal-drawer" style="margin-top:14px;">
-          <summary>Ver riesgos operativos y alternativa Low-Cost (Escenario B)</summary>
-          <div style="padding-top:12px;">
-            <ul id="biz-limits-list" style="padding-left: 18px; font-size: 12.5px; color: #aaa; line-height: 1.6;"></ul>
-            <p style="font-size: 12px; color: #999; margin-top: 10px;">
-              <strong style="color:#46d369;">Alternativa First-Look Deals:</strong> Adquisición temprana de licencias exclusivas en mercados eficientes de bajo costo (&lt; USD 5M).
-            </p>
-          </div>
-        </details>
-      </div>
-    </div>
-
-    <!-- VISTA PRINCIPAL LIMPIA: MAPA INTERACTIVO + FICHA DEL PAÍS SELECCIONADO -->
-    <div class="maps-analytics-grid">
-      <div class="map-card-container">
-        <div class="map-card-header">
-          <div>
-            <h3 style="font-size: 17px; font-weight: 700;">Mapa de Potencial Global</h3>
-            <p style="font-size: 12px; color: #777;">Seleccioná un país para explorar sus títulos destacados</p>
-          </div>
-          <div class="map-controls">
-            <select id="map-metric-select" class="netflix-select">
-              <option value="potential_score">Índice de Potencial (0-100)</option>
-              <option value="bias_adjusted_score">Potencial Ajustado s/Sesgo</option>
-              <option value="eficiencia_horas_por_usd_m">Eficiencia (Horas / USD 1M)</option>
-              <option value="rating_bayesiano_medio">Nota Bayesiana</option>
-              <option value="promedio_regiones">Regiones de Exportación</option>
-              <option value="millones_horas_netflix">Horas en Netflix Top 10</option>
-            </select>
-          </div>
-        </div>
-        <div id="world-map-plotly" class="plotly-chart-box"></div>
-      </div>
-
-      <!-- FICHA LIMPIA DEL PAÍS Y SUS TÍTULOS -->
-      <div class="map-card-container" id="country-inspector-card">
-        <div class="map-card-header">
-          <div>
-            <span class="decision-badge" id="insp-strategy-badge" style="font-size:10px;">PAÍS SELECCIONADO</span>
-            <h3 id="insp-country-title" style="font-size: 24px; font-weight: 800; margin-top: 6px;">KR - Corea del Sur</h3>
-          </div>
-          <button id="insp-btn-open-carousel" class="btn-play" style="padding: 8px 14px; font-size: 12.5px;">
-            Ver títulos en Inicio
-          </button>
-        </div>
-
-        <div style="margin-top: 8px; margin-bottom: 16px;">
-          <div style="font-size: 11.5px; color: #999; font-weight: 600; margin-bottom: 10px; letter-spacing: 0.4px; text-transform: uppercase;">
-            Títulos emblemáticos del país
-          </div>
-          <div id="insp-mini-movies" class="insp-mini-grid"></div>
-        </div>
-
-        <div class="inspector-bars-box">
-          <div class="insp-bar-row">
-            <div class="insp-bar-labels"><span>Calidad Bayesiana</span><strong id="insp-val-bayes" style="color:#46d369;">★ 6.89</strong></div>
-            <div class="insp-bar-track"><div id="insp-fill-bayes" class="insp-bar-fill" style="width:78%; background:#46d369;"></div></div>
-          </div>
-          <div class="insp-bar-row">
-            <div class="insp-bar-labels"><span>Alcance Internacional</span><strong id="insp-val-reach" style="color:#e50914;">18.9 regiones</strong></div>
-            <div class="insp-bar-track"><div id="insp-fill-reach" class="insp-bar-fill" style="width:82%; background:#e50914;"></div></div>
-          </div>
-          <div class="insp-bar-row">
-            <div class="insp-bar-labels"><span>Multiplicador por Localización</span><strong id="insp-val-dub" style="color:#ffc107;">2.8x</strong></div>
-            <div class="insp-bar-track"><div id="insp-fill-dub" class="insp-bar-fill" style="width:85%; background:#ffc107;"></div></div>
-          </div>
-        </div>
-
-        <details class="minimal-drawer" style="margin-top:12px;">
-          <summary>Simulador CAPEX / ROI del país</summary>
-          <div style="padding-top: 12px;">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
-              <strong style="font-size: 12px; color: #ddd;">Presupuesto Asignado:</strong>
-              <span id="roi-budget-label" style="color: #46d369; font-weight: 800; font-size: 14px;">USD 50M</span>
+          <h2 class="decision-country" id="biz-recommended-country">KR - Corea del Sur</h2>
+          <p style="color: #b5b5b5; font-size: 13.5px; line-height: 1.6; max-width: 820px;" id="biz-justification">Cargando síntesis...</p>
+          
+          <div class="decision-metrics-grid minimal-metrics-inline">
+            <div class="decision-metric-box">
+              <div class="decision-metric-label">Calidad Bayesiana</div>
+              <div class="decision-metric-val" id="biz-metric-bayes">6.89</div>
             </div>
-            <div id="roi-audit-meta" style="font-size: 10.5px; color: #888; margin-bottom: 8px;"></div>
-            <input type="range" id="roi-budget-slider" min="10" max="150" step="5" value="50" style="width: 100%; accent-color: #e50914; cursor: pointer;">
-            <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px; text-align: center;">
-              <div style="background: #141414; padding: 7px; border-radius: 4px;"><div style="font-size: 10px; color: #777;">Producciones</div><strong id="roi-titles-val" style="font-size: 13px;">~8</strong></div>
-              <div style="background: #141414; padding: 7px; border-radius: 4px;"><div style="font-size: 10px; color: #777;">Horas Proy.</div><strong id="roi-hours-val" style="font-size: 13px; color: #e50914;">~340M</strong></div>
-              <div style="background: #141414; padding: 7px; border-radius: 4px;"><div style="font-size: 10px; color: #777;">vs. Hollywood</div><strong id="roi-saving-val" style="font-size: 13px; color: #ffc107;">-62%</strong></div>
+            <div class="decision-metric-box">
+              <div class="decision-metric-label">Alcance Medio</div>
+              <div class="decision-metric-val" id="biz-metric-reach">18.9 regiones</div>
+            </div>
+            <div class="decision-metric-box">
+              <div class="decision-metric-label">Horas Top 10</div>
+              <div class="decision-metric-val" id="biz-metric-hours">7,202.6 M</div>
             </div>
           </div>
-        </details>
-      </div>
-    </div>
 
-    <!-- DESPLEGABLE 1: PORTAFOLIO CAPEX, CUADRANTES Y MATRIZ PAÍS × GÉNERO (OCULTO POR DEFECTO) -->
-    <details class="minimal-drawer minimal-section-drawer" id="drawer-portfolio-genres">
-      <summary>Asignación de Portafolio Multi-País, Cuadrantes y Especialización por Género</summary>
-      <div class="minimal-drawer-body">
-        <div class="map-card-container" id="portfolio-optimizer-card" style="margin-bottom: 24px; border-left: 3px solid #e50914;">
+          <details class="minimal-drawer" style="margin-top:14px;">
+            <summary>Riesgos operativos y alternativa Low-Cost (Escenario B)</summary>
+            <div style="padding-top:10px;">
+              <ul id="biz-limits-list" style="padding-left: 18px; font-size: 12.5px; color: #aaa; line-height: 1.6;"></ul>
+              <p style="font-size: 12px; color: #999; margin-top: 8px;">
+                <strong style="color:#e5e5e5;">Alternativa First-Look Deals:</strong> Adquisición temprana de licencias exclusivas en mercados eficientes de bajo costo (&lt; USD 5M).
+              </p>
+            </div>
+          </details>
+        </div>
+      </div>
+
+      <div class="maps-analytics-grid">
+        <div class="map-card-container">
           <div class="map-card-header">
             <div>
-              <h3 style="font-size: 18px; font-weight: 800;">Optimizador de Portafolio Internacional (Escenario A + B)</h3>
-              <p style="font-size: 12px; color: #888;">Distribución óptima de CAPEX según costos reales USD 2024 y potencial ajustado</p>
+              <h3 style="font-size: 16.5px; font-weight: 700;">Mapa de Potencial Internacional</h3>
+              <p style="font-size: 12px; color: #777;">Hacé clic en un país para inspeccionar su catálogo y estructura de costos</p>
             </div>
-            <div style="display:flex; gap:12px; align-items:center; flex-wrap:wrap;">
-              <select id="portfolio-mode-select" class="netflix-select">
-                <option value="balanced">Equilibrado (Hubs + Joyas)</option>
-                <option value="efficiency">Máxima Eficiencia (Horas / USD)</option>
-                <option value="scale">Escala Masiva (Hubs Tier 1)</option>
+            <div class="map-controls">
+              <select id="map-metric-select" class="netflix-select">
+                <option value="potential_score">Índice de Potencial (0-100)</option>
+                <option value="bias_adjusted_score">Potencial Ajustado s/Sesgo</option>
+                <option value="eficiencia_horas_por_usd_m">Eficiencia (Horas / USD 1M)</option>
+                <option value="rating_bayesiano_medio">Nota Bayesiana</option>
+                <option value="promedio_regiones">Regiones de Exportación</option>
+                <option value="millones_horas_netflix">Horas en Netflix Top 10</option>
               </select>
-              <div style="min-width:190px;">
-                <div style="display:flex; justify-content:space-between; font-size:12px; margin-bottom:3px;">
-                  <span style="color:#aaa;">CAPEX:</span><strong id="portfolio-budget-val" style="color:#46d369;">USD 150M</strong>
-                </div>
-                <input type="range" id="portfolio-budget-slider" min="40" max="400" step="10" value="150" style="width:100%; accent-color:#e50914; cursor:pointer;">
-              </div>
             </div>
           </div>
-          <div id="portfolio-summary-strip" class="portfolio-summary-strip"></div>
-          <div id="portfolio-stacked-bar" class="portfolio-alloc-bar"></div>
-          <div id="portfolio-cards-grid" class="portfolio-cards-grid"></div>
+          <div id="world-map-plotly" class="plotly-chart-box"></div>
         </div>
 
-        <div class="maps-analytics-grid" style="margin-bottom:0;">
-          <div class="map-card-container">
-            <h3 style="font-size: 16px; font-weight: 700; margin-bottom: 8px;">Matriz Exportación vs. Calidad Bayesiana</h3>
-            <div id="quadrant-scatter-plotly" class="plotly-chart-box"></div>
+        <div class="map-card-container" id="country-inspector-card">
+          <div class="map-card-header">
+            <div>
+              <span class="decision-badge" id="insp-strategy-badge" style="font-size:10px; background:rgba(255,255,255,0.08); color:#ccc;">PAÍS SELECCIONADO</span>
+              <h3 id="insp-country-title" style="font-size: 22px; font-weight: 800; margin-top: 6px;">KR - Corea del Sur</h3>
+            </div>
+            <button id="insp-btn-open-carousel" class="btn-play" style="padding: 7px 14px; font-size: 12.5px;">
+              Ver títulos
+            </button>
           </div>
-          <div class="map-card-container">
-            <h3 style="font-size: 16px; font-weight: 700; margin-bottom: 8px;">Especialización Cultural (País &times; Género)</h3>
-            <div id="country-genre-heatmap-plotly" class="plotly-chart-box" style="height: 320px;"></div>
-            <div id="flagship-genres-strip" class="flagship-genres-strip"></div>
+
+          <div style="margin-top: 6px; margin-bottom: 14px;">
+            <div style="font-size: 11px; color: #888; font-weight: 600; margin-bottom: 8px; letter-spacing: 0.4px; text-transform: uppercase;">
+              Obras representativas
+            </div>
+            <div id="insp-mini-movies" class="insp-mini-grid"></div>
           </div>
-        </div>
-      </div>
-    </details>
 
-    <!-- DESPLEGABLE 2: LABORATORIO DE MACHINE LEARNING (K-FOLDS, PR-AUC & SIMULADOR TREESHAP) -->
-    <details class="minimal-drawer minimal-section-drawer" id="drawer-ml-models">
-      <summary>Modelos de Machine Learning (5-Fold K-Fold CV, Curvas PR-AUC, Walk-Forward y Simulador en Vivo)</summary>
-      <div class="minimal-drawer-body">
-        <div class="map-card-container ml-lab-wrapper" id="ml-models-lab-section" style="margin-bottom: 0; border-left: 3px solid #46d369;">
-      <div class="map-card-header" style="align-items: flex-start;">
-        <div>
-          <span class="decision-badge" style="background:rgba(229,9,20,0.2); border:1px solid #e50914; color:#ff8080; margin-bottom:6px;">
-            PIPELINE ML v14.0 • 100% INTERNACIONAL (SIN EE. UU.) + PRESUPUESTOS REALES (27.9k) + 5-FOLD CV + IPSW + EB-LCB
-          </span>
-          <h3 style="font-size: 20px; font-weight: 800;">🧠 Arquitectura Dual de Machine Learning v14.0 (100% Internacional + Presupuestos Empíricos Reales)</h3>
-          <p style="font-size: 12.5px; color: #999; max-width: 940px; margin-top: 4px;">
-            Entrenado exclusivamente sobre producciones internacionales (sin EE. UU.) integrando el dataset consolidado de <strong>presupuestos reales verificados</strong> (<code>TMDB-IMDb + Wikidata SPARQL + TMDB API</code> deflactados a USD 2024 vía CPI-U), IDs canónicos <code>nconst</code> de directores y guionistas, corrección de supervivencia <strong>IPSW</strong>, recalibración <strong>Isotonic OOF + Stacking</strong> y <strong>TreeSHAP C++ nativo</strong>.
-          </p>
-        </div>
-      </div>
+          <div class="inspector-bars-box">
+            <div class="insp-bar-row">
+              <div class="insp-bar-labels"><span>Calidad Bayesiana</span><strong id="insp-val-bayes" style="color:#f1f5f9;">★ 6.89</strong></div>
+              <div class="insp-bar-track"><div id="insp-fill-bayes" class="insp-bar-fill" style="width:78%; background:#38bdf8;"></div></div>
+            </div>
+            <div class="insp-bar-row">
+              <div class="insp-bar-labels"><span>Alcance Internacional</span><strong id="insp-val-reach" style="color:#f1f5f9;">18.9 regiones</strong></div>
+              <div class="insp-bar-track"><div id="insp-fill-reach" class="insp-bar-fill" style="width:82%; background:#94a3b8;"></div></div>
+            </div>
+            <div class="insp-bar-row">
+              <div class="insp-bar-labels"><span>Multiplicador por Localización</span><strong id="insp-val-dub" style="color:#f1f5f9;">2.8x</strong></div>
+              <div class="insp-bar-track"><div id="insp-fill-dub" class="insp-bar-fill" style="width:85%; background:#f59e0b;"></div></div>
+            </div>
+          </div>
 
-      <!-- KPIs DE LOS MODELOS EN TEST (15%) -->
-      <div class="ml-kpi-grid" id="ml-lab-kpi-strip">
-        <div class="ml-kpi-box">
-          <div class="ml-kpi-title">Modelo 1: Predicción de Éxito (Test 15%)</div>
-          <div class="ml-kpi-val" id="ml-kpi-m1-val" style="color:#e50914;">PR-AUC —</div>
-          <div class="ml-kpi-sub" id="ml-kpi-m1-sub">Cargando campeón...</div>
-        </div>
-        <div class="ml-kpi-box">
-          <div class="ml-kpi-title">Modelo 2: Internacionalización (Test 15%)</div>
-          <div class="ml-kpi-val" id="ml-kpi-m2-val" style="color:#46d369;">PR-AUC —</div>
-          <div class="ml-kpi-sub" id="ml-kpi-m2-sub">Cargando campeón...</div>
-        </div>
-        <div class="ml-kpi-box">
-          <div class="ml-kpi-title">Anti-Overfitting (País Anonimizado)</div>
-          <div class="ml-kpi-val" id="ml-kpi-anon-val" style="color:#ffc107;">Country-Blind</div>
-          <div class="ml-kpi-sub" id="ml-kpi-anon-sub">Evaluación en países nunca vistos (GroupKFold)</div>
-        </div>
-        <div class="ml-kpi-box">
-          <div class="ml-kpi-title">Contraste Países vs. Realidad (Test)</div>
-          <div class="ml-kpi-val" id="ml-kpi-spearman-val" style="color:#9ad1ff;">ρ = —</div>
-          <div class="ml-kpi-sub" id="ml-kpi-spearman-sub">Correlación fuera de muestra en Test reservado</div>
+          <details class="minimal-drawer" style="margin-top:12px;">
+            <summary>Simulador CAPEX / ROI del país</summary>
+            <div style="padding-top: 12px;">
+              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
+                <strong style="font-size: 12px; color: #ddd;">CAPEX Asignado al País:</strong>
+                <span id="roi-budget-label" style="color: #fff; font-weight: 800; font-size: 14px;">USD 50M</span>
+              </div>
+              <div id="roi-audit-meta" style="font-size: 10.5px; color: #888; margin-bottom: 8px;"></div>
+              <input type="range" id="roi-budget-slider" min="10" max="150" step="5" value="50" style="width: 100%; accent-color: #e50914; cursor: pointer;">
+              <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px; text-align: center;">
+                <div style="background: #161616; padding: 8px; border-radius: 6px;"><div style="font-size: 10px; color: #777;">Producciones</div><strong id="roi-titles-val" style="font-size: 13px;">~8</strong></div>
+                <div style="background: #161616; padding: 8px; border-radius: 6px;"><div style="font-size: 10px; color: #777;">Horas Proy.</div><strong id="roi-hours-val" style="font-size: 13px; color: #38bdf8;">~340M</strong></div>
+                <div style="background: #161616; padding: 8px; border-radius: 6px;"><div style="font-size: 10px; color: #777;">vs. Hollywood</div><strong id="roi-saving-val" style="font-size: 13px; color: #f59e0b;">-62%</strong></div>
+              </div>
+            </div>
+          </details>
         </div>
       </div>
 
-      <!-- PESTAÑAS INTERACTIVAS DEL LABORATORIO ML -->
-      <div class="ml-tabs-bar">
-        <button class="ml-tab-btn active" data-mltab="pr_roc">1. Curvas PR-AUC &amp; ROC (5 Familias)</button>
-        <button class="ml-tab-btn" data-mltab="test_reality">2. Test (15%), Calibración, TreeSHAP &amp; Países</button>
-        <button class="ml-tab-btn" data-mltab="tables_outliers">3. 5-Fold K-Fold CV, Walk-Forward, Outliers &amp; Anonimización</button>
-        <button class="ml-tab-btn" data-mltab="simulator_rec">4. Simulador Greenlight + TreeSHAP en Vivo &amp; MovieLens</button>
-      </div>
-
-      <!-- PANEL 1: CURVAS PR-AUC Y ROC SUPERPUESTAS -->
-      <div class="ml-tab-pane active" id="ml-pane-pr_roc">
-        <div class="maps-analytics-grid" style="margin-bottom: 14px;">
-          <div style="background:#121212; border:1px solid #262626; border-radius:6px; padding:12px;">
-            <h4 style="font-size:13.5px; margin-bottom:4px;">Curvas Precision-Recall (PR-AUC) — Modelo 1: Éxito (Validation 15%)</h4>
-            <p style="font-size:11px; color:#888; margin-bottom:8px;">Métrica clave bajo desbalance (14.8% positivos): mide precisión real del capital invertido frente a sensibilidad</p>
-            <div id="ml-plotly-pr-m1" style="height:290px;"></div>
-          </div>
-          <div style="background:#121212; border:1px solid #262626; border-radius:6px; padding:12px;">
-            <h4 style="font-size:13.5px; margin-bottom:4px;">Curvas Precision-Recall (PR-AUC) — Modelo 2: Internacionalización (Validation 15%)</h4>
-            <p style="font-size:11px; color:#888; margin-bottom:8px;">Comparación de Regresión Logística, Decision Tree, Random Forest, XGBoost y LightGBM sin ID de país</p>
-            <div id="ml-plotly-pr-m2" style="height:290px;"></div>
-          </div>
-        </div>
-        <div class="maps-analytics-grid" style="margin-bottom: 0;">
-          <div style="background:#121212; border:1px solid #262626; border-radius:6px; padding:12px;">
-            <h4 style="font-size:13.5px; margin-bottom:6px;">Curvas ROC Superpuestas — Modelo 1 (Éxito)</h4>
-            <div id="ml-plotly-roc-m1" style="height:260px;"></div>
-          </div>
-          <div style="background:#121212; border:1px solid #262626; border-radius:6px; padding:12px;">
-            <h4 style="font-size:13.5px; margin-bottom:6px;">Curvas ROC Superpuestas — Modelo 2 (Internacionalización)</h4>
-            <div id="ml-plotly-roc-m2" style="height:260px;"></div>
-          </div>
-        </div>
-      </div>
-
-      <!-- PANEL 2: EVALUACIÓN ÚNICA EN TEST (CALIBRACIÓN, MATRICES DE CONFUSIÓN Y PAÍSES VS REALIDAD) -->
-      <div class="ml-tab-pane" id="ml-pane-test_reality">
-        <div class="maps-analytics-grid" style="margin-bottom: 14px;">
-          <div style="background:#121212; border:1px solid #262626; border-radius:6px; padding:12px;">
-            <h4 style="font-size:13.5px; margin-bottom:4px;">Contraste en Test Reservado (15%): Países Recomendados vs. Éxitos Reales Observados</h4>
-            <p style="font-size:11px; color:#888; margin-bottom:8px;">El modelo clasifica películas sin saber su país; al agregar por origen coincide con la realidad observada en Test</p>
-            <div id="ml-plotly-country-contrast" style="height:310px;"></div>
-          </div>
-          <div style="background:#121212; border:1px solid #262626; border-radius:6px; padding:12px;">
-            <h4 style="font-size:13.5px; margin-bottom:4px;">Curva de Calibración en Test (15%): Probabilidad Predicha vs. Frecuencia Empírica</h4>
-            <p style="font-size:11px; color:#888; margin-bottom:8px;">Cercanía a la diagonal de 45° valida la multiplicación probabilística P(Éxito) × P(Internacionalización)</p>
-            <div id="ml-plotly-calibration" style="height:310px;"></div>
-          </div>
-        </div>
-        <div id="ml-confusion-and-features-box" class="maps-analytics-grid" style="margin-bottom:0;"></div>
-      </div>
-
-      <!-- PANEL 3: TABLAS COMPARATIVAS, OUTLIERS EN TRAIN Y ABLACIÓN DE ANONIMIZACIÓN -->
-      <div class="ml-tab-pane" id="ml-pane-tables_outliers">
-        <div id="ml-validation-tables-container"></div>
-      </div>
-
-      <!-- PANEL 4: SIMULADOR PREDICTIVO GREENLIGHT EN VIVO + RECOMENDADOR MOVIELENS -->
-      <div class="ml-tab-pane" id="ml-pane-simulator_rec">
-        <div class="maps-analytics-grid" style="margin-bottom: 0;">
-          <div style="background:#121212; border:1px solid #2d2d2d; border-left:3px solid #e50914; border-radius:6px; padding:16px;">
-            <h4 style="font-size:15px; font-weight:800; margin-bottom:4px;">🎬 Simulador Greenlight Ex-Ante en Vivo (Country-Blind ML)</h4>
-            <p style="font-size:11.5px; color:#999; margin-bottom:12px;">
-              Configurá un proyecto antes de rodarlo (sin indicar país). El servidor ejecuta los campeones entrenados sobre <code>Train</code> y estima su probabilidad de éxito, exportación y dónde rinde más producirlo:
+      <!-- TABLA EJECUTIVA MINIMALISTA (COLUMNAS ESENCIALES POR DEFECTO + TOGGLE DE TODA LA DATA) -->
+      <div class="ranking-table-container" style="margin-top: 16px; margin-bottom: 12px;">
+        <div class="minimal-table-toolbar">
+          <div>
+            <h3 style="font-size: 16px; font-weight: 700;">Ranking de Mercados Internacionales</h3>
+            <p style="font-size: 11.5px; color: #777; margin-top: 2px;">
+              <strong>Costo USD:</strong> mediana comercial real en USD constantes 2024 (CPI-U) sobre 5.820 películas verificadas (Wikidata P2130 + TMDB API + Open Dumps) estabilizada con EAO/MPA.
             </p>
-            <div class="ml-sim-form-grid">
-              <div>
-                <label>Formato Audiovisual</label>
-                <select id="ml-sim-type" class="netflix-select" style="width:100%;">
-                  <option value="tvSeries">Serie de TV (tvSeries)</option>
-                  <option value="tvMiniSeries">Miniserie Limitada (tvMiniSeries)</option>
-                  <option value="movie">Largometraje (movie)</option>
-                </select>
-              </div>
-              <div>
-                <label>Género Principal</label>
-                <select id="ml-sim-g1" class="netflix-select" style="width:100%;">
-                  <option value="Thriller">Thriller / Suspenso</option>
-                  <option value="Crime">Crimen / Policial</option>
-                  <option value="Drama">Drama</option>
-                  <option value="Sci-Fi">Ciencia Ficción</option>
-                  <option value="Animation">Animación / Anime</option>
-                  <option value="Action">Acción</option>
-                  <option value="Comedy">Comedia</option>
-                  <option value="Horror">Terror</option>
-                </select>
-              </div>
-              <div>
-                <label>Subgénero Secundario</label>
-                <select id="ml-sim-g2" class="netflix-select" style="width:100%;">
-                  <option value="Drama">Drama</option>
-                  <option value="Mystery">Misterio</option>
-                  <option value="Action">Acción</option>
-                  <option value="Romance">Romance</option>
-                  <option value="None">Sin subgénero (Único)</option>
-                </select>
-              </div>
-              <div>
-                <label>Duración (min / ep o film)</label>
-                <input type="number" id="ml-sim-runtime" class="netflix-select" value="55" min="22" max="210" style="width:100%;">
-              </div>
-              <div>
-                <label>Track-Record Director (nconst)</label>
-                <select id="ml-sim-dir" class="netflix-select" style="width:100%;">
-                  <option value="debut">Debutante (0 obras previas)</option>
-                  <option value="emerging">Emergente (2 obras previas)</option>
-                  <option value="proven" selected>Consolidado (6 obras, historial sólido)</option>
-                  <option value="auteur_hitmaker">Showrunner / Autor Hitmaker (14+ obras)</option>
-                </select>
-              </div>
-              <div>
-                <label>Track-Record Guionista (writers)</label>
-                <select id="ml-sim-writer" class="netflix-select" style="width:100%;">
-                  <option value="debut">Guionista Debutante</option>
-                  <option value="emerging">Guionista Emergente</option>
-                  <option value="proven" selected>Guionista Consolidado (title.crew)</option>
-                  <option value="auteur_hitmaker">Showrunner / Guionista Hitmaker</option>
-                </select>
-              </div>
-              <div>
-                <label>Star Power Elenco (nconst)</label>
-                <select id="ml-sim-cast" class="netflix-select" style="width:100%;">
-                  <option value="newcomers">Elenco Nuevo (0 créditos previos)</option>
-                  <option value="local_stars">Talento Local Reconocido</option>
-                  <option value="proven" selected>Protagonistas con Exportación Previa</option>
-                  <option value="global_stars">Elenco Multi-Estelar Internacional</option>
-                </select>
-              </div>
-              <div>
-                <label>Concepto / Título Pre-Producción (SVD Uniforme)</label>
-                <input type="text" id="ml-sim-pitch" class="netflix-select" value="Conspiración financiera y supervivencia internacional" style="width:100%;">
-              </div>
-            </div>
-            <div style="margin-top:8px; font-size:11.5px; color:#ccc; display:flex; gap:16px; flex-wrap:wrap;">
-              <label style="cursor:pointer; display:inline-flex; align-items:center; gap:6px;">
-                <input type="checkbox" id="ml-sim-bridge" checked style="accent-color:#46d369;">
-                🌐 Elenco Puente Multi-Mercado (Grafo Pre-Estreno)
-              </label>
-              <label style="cursor:pointer; display:inline-flex; align-items:center; gap:6px;">
-                <input type="checkbox" id="ml-sim-ip" style="accent-color:#e50914;">
-                📚 Adaptación de IP / Franquicia / Secuela Previa
-              </label>
-            </div>
-            <div style="margin-top:10px; display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;">
-              <div style="flex:1; min-width:180px;">
-                <label style="font-size:11px; color:#aaa;">Presupuesto Unitario Planeado (USD 2024): <strong id="ml-sim-budget-lbl" style="color:#46d369;">USD 6.0M</strong></label>
-                <input type="range" id="ml-sim-budget" min="1.5" max="35" step="0.5" value="6.0" style="width:100%; accent-color:#e50914;">
-              </div>
-              <button id="btn-run-ml-sim" class="btn-play" style="padding:9px 18px; font-size:13px;">&#9889; Predecir con Modelos ML</button>
-            </div>
-            <div id="ml-sim-output-box" style="margin-top:14px;"></div>
           </div>
-
-          <div style="background:#121212; border:1px solid #262626; border-radius:6px; padding:16px;">
-            <h4 style="font-size:15px; font-weight:800; margin-bottom:4px;">🤝 Recomendador Híbrido v14 Internacional (Sin EE. UU. • CF 100% + LambdaMART)</h4>
-            <p style="font-size:11.5px; color:#999; margin-bottom:10px;">
-              Catálogo 100% internacional (42.280 películas y series fuera de EE. UU.) con Proyección Colaborativa + LightGBM LambdaMART + Decaimiento Exponencial:
-            </p>
-            <div id="ml-recommender-summary-cards" style="margin-bottom:10px;"></div>
-            <div id="ml-plotly-rec-pr" style="height:235px;"></div>
+          <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+            <button type="button" id="btn-toggle-tech-cols" class="btn-minimal-ghost" title="Mostrar u ocultar columnas econométricas secundarias">
+              + Columnas técnicas
+            </button>
+            <input type="text" id="country-table-filter" class="netflix-select" placeholder="Filtrar país..." style="width: 195px;">
           </div>
+        </div>
+        <div style="overflow-x:auto;">
+          <table class="ranking-table" id="exec-ranking-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th class="sortable" data-sort="pais">País &#8597;</th>
+                <th class="sortable active-sort" data-sort="potential_score">Potencial &#9662;</th>
+                <th class="sortable tech-col" data-sort="bias_adjusted_score">s/Sesgo ITU &#8597;</th>
+                <th class="sortable" data-sort="median_budget_usd_m" title="Mediana comercial auditada en USD constantes de 2024 (US BLS CPI-U) frente a USD 22M en Hollywood">Costo USD &#9432; &#8597;</th>
+                <th class="sortable" data-sort="rating_bayesiano_medio">Nota &#8597;</th>
+                <th class="sortable tech-col" data-sort="promedio_regiones">Regiones &#8597;</th>
+                <th class="sortable tech-col" data-sort="multiplicador_doblaje">Doblaje &#8597;</th>
+                <th class="sortable" data-sort="millones_horas_netflix">Horas Top 10 &#8597;</th>
+                <th>Estrategia</th>
+              </tr>
+            </thead>
+            <tbody id="ranking-table-body"></tbody>
+          </table>
+        </div>
+        <div class="minimal-table-footer">
+          <button type="button" id="btn-toggle-all-countries" class="btn-minimal-ghost">Mostrar todos los mercados</button>
         </div>
       </div>
     </div>
-      </div>
-    </details>
 
-    <!-- DESPLEGABLE 3: METODOLOGÍA ECONOMÉTRICA, CAUSALIDAD, HISTORIA Y CASCADA DE DATOS (OCULTO POR DEFECTO) -->
-    <details class="minimal-drawer minimal-section-drawer" id="drawer-methodology">
-      <summary>Metodología Econométrica, Efecto Causal del Doblaje, Evolución Histórica y Cascada de Datos</summary>
-      <div class="minimal-drawer-body">
-        <div class="maps-analytics-grid" style="margin-bottom: 18px;">
-          <div class="map-card-container">
-            <h3 style="font-size: 16px; font-weight: 700; margin-bottom: 6px;">Impacto de Localización Multi-Idioma (&ge;4 idiomas)</h3>
-            <div id="dubbing-bar-plotly" class="plotly-chart-box" style="height: 240px;"></div>
-            <div id="causal-dubbing-box" class="causal-inference-box"></div>
-            <div style="margin-top: 12px; border-top: 1px solid #242424; padding-top: 10px;">
-              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; flex-wrap: wrap; gap: 8px;">
-                <strong style="font-size: 12.5px; color: #ddd;">Comparador entre Mercados:</strong>
-                <div style="display: flex; gap: 6px; align-items: center;">
-                  <select id="h2h-select-a" class="netflix-select" style="font-size: 11px;"></select>
-                  <span style="color: #888; font-size: 11px;">vs</span>
-                  <select id="h2h-select-b" class="netflix-select" style="font-size: 11px;"></select>
-                </div>
+    <!-- =======================================================================
+         VISTA 2: PORTAFOLIO CAPEX, CUADRANTES Y ESPECIALIZACIÓN CULTURAL
+         ======================================================================= -->
+    <div class="biz-view-pane" id="biz-pane-capex">
+      <div class="map-card-container" id="portfolio-optimizer-card" style="margin-bottom: 20px;">
+        <div class="map-card-header">
+          <div>
+            <h3 style="font-size: 18px; font-weight: 800;">Optimizador de Portafolio CAPEX Multi-País</h3>
+            <p style="font-size: 12px; color: #8b949e; max-width: 720px; margin-top: 3px;">
+              <strong>CAPEX (Capital Expenditure):</strong> presupuesto plurianual de capital destinado a estudios propios, originales y licencias exclusivas, acotado por la capacidad real de absorción anual de cada industria local.
+            </p>
+          </div>
+          <div style="display:flex; gap:12px; align-items:center; flex-wrap:wrap;">
+            <select id="portfolio-mode-select" class="netflix-select">
+              <option value="balanced">Equilibrado (Hubs + Licencias)</option>
+              <option value="efficiency">Máxima Eficiencia (Horas / USD)</option>
+              <option value="scale">Escala Industrial (Hubs Tier 1)</option>
+            </select>
+            <div style="min-width:190px;">
+              <div style="display:flex; justify-content:space-between; font-size:12px; margin-bottom:3px;">
+                <span style="color:#aaa;">CAPEX Total:</span><strong id="portfolio-budget-val" style="color:#fff;">USD 150M</strong>
               </div>
-              <div id="h2h-comparison-box" style="background: #111; border: 1px solid #242424; border-radius: 6px; padding: 10px; font-size: 12px;"></div>
+              <input type="range" id="portfolio-budget-slider" min="40" max="400" step="10" value="150" style="width:100%; accent-color:#e50914; cursor:pointer;">
             </div>
           </div>
-          <div class="map-card-container">
-            <h3 style="font-size: 16px; font-weight: 700; margin-bottom: 6px;">Evolución Histórica por Eras Tecnológicas (1980–2024)</h3>
-            <div id="history-eras-plotly" class="plotly-chart-box" style="height: 280px;"></div>
+        </div>
+        <div id="portfolio-summary-strip" class="portfolio-summary-strip"></div>
+        <div id="portfolio-stacked-bar" class="portfolio-alloc-bar"></div>
+        <div id="portfolio-cards-grid" class="portfolio-cards-grid"></div>
+      </div>
+
+      <details class="minimal-drawer minimal-section-drawer" id="drawer-portfolio-genres" open>
+        <summary>Matriz Estratégica de Cuadrantes y Especialización Cultural (País &times; Género)</summary>
+        <div class="minimal-drawer-body">
+          <div class="maps-analytics-grid" style="margin-bottom:0;">
+            <div class="map-card-container">
+              <h3 style="font-size: 15.5px; font-weight: 700; margin-bottom: 8px;">Matriz Exportación vs. Calidad Bayesiana</h3>
+              <div id="quadrant-scatter-plotly" class="plotly-chart-box"></div>
+            </div>
+            <div class="map-card-container">
+              <h3 style="font-size: 15.5px; font-weight: 700; margin-bottom: 8px;">Especialización Cultural (País &times; Género)</h3>
+              <div id="country-genre-heatmap-plotly" class="plotly-chart-box" style="height: 320px;"></div>
+              <div id="flagship-genres-strip" class="flagship-genres-strip"></div>
+            </div>
           </div>
         </div>
-        <div class="waterfall-container" style="margin-bottom: 0;">
-          <h3 style="font-size: 16px; margin-bottom: 8px;">Cascada de Depuración Poblacional (Waterfall)</h3>
-          <div id="waterfall-funnel-container"></div>
+      </details>
+    </div>
+
+    <!-- =======================================================================
+         VISTA 3: SIMULADOR GREENLIGHT Y MODELOS DE MACHINE LEARNING
+         ======================================================================= -->
+    <div class="biz-view-pane" id="biz-pane-mllab">
+      <div class="map-card-container ml-lab-wrapper" id="ml-models-lab-section" style="margin-bottom: 0;">
+        <div class="map-card-header" style="align-items: flex-start;">
+          <div>
+            <h3 style="font-size: 19px; font-weight: 800;">Simulador Greenlight y Pipeline ML Internacional (v14.1)</h3>
+            <p style="font-size: 12.5px; color: #8b949e; max-width: 900px; margin-top: 3px;">
+              Entrenado exclusivamente sobre producciones internacionales (0% EE. UU.) con presupuestos reales CPI-2024, IDs canónicos <code>nconst</code> de directores y guionistas, validación 5-Fold CV, calibración Isotónica con cotas de Fréchet-Kolmogorov y explicabilidad <strong>TreeSHAP</strong>.
+            </p>
+          </div>
+        </div>
+
+        <div class="ml-kpi-grid" id="ml-lab-kpi-strip">
+          <div class="ml-kpi-box">
+            <div class="ml-kpi-title">Modelo 1: Éxito (Test 15%)</div>
+            <div class="ml-kpi-val" id="ml-kpi-m1-val" style="color:#f8fafc;">PR-AUC —</div>
+            <div class="ml-kpi-sub" id="ml-kpi-m1-sub">Cargando campeón...</div>
+          </div>
+          <div class="ml-kpi-box">
+            <div class="ml-kpi-title">Modelo 2: Exportación (Test 15%)</div>
+            <div class="ml-kpi-val" id="ml-kpi-m2-val" style="color:#38bdf8;">PR-AUC —</div>
+            <div class="ml-kpi-sub" id="ml-kpi-m2-sub">Cargando campeón...</div>
+          </div>
+          <div class="ml-kpi-box">
+            <div class="ml-kpi-title">Generalización Country-Blind</div>
+            <div class="ml-kpi-val" id="ml-kpi-anon-val" style="color:#f59e0b;">Country-Blind</div>
+            <div class="ml-kpi-sub" id="ml-kpi-anon-sub">Países nuevos (GroupKFold)</div>
+          </div>
+          <div class="ml-kpi-box">
+            <div class="ml-kpi-title">Coherencia País vs. Realidad</div>
+            <div class="ml-kpi-val" id="ml-kpi-spearman-val" style="color:#e2e8f0;">ρ = —</div>
+            <div class="ml-kpi-sub" id="ml-kpi-spearman-sub">Test reservado (15%)</div>
+          </div>
+        </div>
+
+        <div class="ml-tabs-bar">
+          <button class="ml-tab-btn active" data-mltab="simulator_rec">Simulador Greenlight &amp; Recomendador</button>
+          <button class="ml-tab-btn" data-mltab="pr_roc">Curvas PR-AUC &amp; ROC</button>
+          <button class="ml-tab-btn" data-mltab="test_reality">Test (15%) &amp; Calibración</button>
+          <button class="ml-tab-btn" data-mltab="tables_outliers">5-Fold CV, Outliers &amp; Tablas</button>
+        </div>
+
+        <!-- PANEL SIMULADOR PREDICTIVO GREENLIGHT EN VIVO + RECOMENDADOR MOVIELENS (ACTIVO POR DEFECTO) -->
+        <div class="ml-tab-pane active" id="ml-pane-simulator_rec">
+          <div class="maps-analytics-grid" style="margin-bottom: 0;">
+            <div style="background:#141414; border:1px solid rgba(255,255,255,0.08); border-radius:8px; padding:18px;">
+              <h4 style="font-size:15px; font-weight:700; margin-bottom:4px;">Simulador Greenlight Ex-Ante (Country-Blind ML)</h4>
+              <p style="font-size:11.5px; color:#8b949e; margin-bottom:12px;">
+                Configurá un proyecto antes de rodarlo (sin indicar país) para estimar sus probabilidades calibradas y los impulsores locales TreeSHAP:
+              </p>
+              <div class="ml-sim-form-grid">
+                <div>
+                  <label>Formato Audiovisual</label>
+                  <select id="ml-sim-type" class="netflix-select" style="width:100%;">
+                    <option value="tvSeries">Serie de TV (tvSeries)</option>
+                    <option value="tvMiniSeries">Miniserie Limitada (tvMiniSeries)</option>
+                    <option value="movie">Largometraje (movie)</option>
+                  </select>
+                </div>
+                <div>
+                  <label>Género Principal</label>
+                  <select id="ml-sim-g1" class="netflix-select" style="width:100%;">
+                    <option value="Thriller">Thriller / Suspenso</option>
+                    <option value="Crime">Crimen / Policial</option>
+                    <option value="Drama">Drama</option>
+                    <option value="Sci-Fi">Ciencia Ficción</option>
+                    <option value="Animation">Animación / Anime</option>
+                    <option value="Action">Acción</option>
+                    <option value="Comedy">Comedia</option>
+                    <option value="Horror">Terror</option>
+                  </select>
+                </div>
+                <div>
+                  <label>Subgénero Secundario</label>
+                  <select id="ml-sim-g2" class="netflix-select" style="width:100%;">
+                    <option value="Drama">Drama</option>
+                    <option value="Mystery">Misterio</option>
+                    <option value="Action">Acción</option>
+                    <option value="Romance">Romance</option>
+                    <option value="None">Sin subgénero (Único)</option>
+                  </select>
+                </div>
+                <div>
+                  <label>Duración (min / ep o film)</label>
+                  <input type="number" id="ml-sim-runtime" class="netflix-select" value="55" min="22" max="210" style="width:100%;">
+                </div>
+                <div>
+                  <label>Track-Record Director (nconst)</label>
+                  <select id="ml-sim-dir" class="netflix-select" style="width:100%;">
+                    <option value="debut">Debutante (0 obras previas)</option>
+                    <option value="emerging">Emergente (2 obras previas)</option>
+                    <option value="proven" selected>Consolidado (6 obras, historial sólido)</option>
+                    <option value="auteur_hitmaker">Showrunner / Autor Hitmaker (14+ obras)</option>
+                  </select>
+                </div>
+                <div>
+                  <label>Track-Record Guionista (writers)</label>
+                  <select id="ml-sim-writer" class="netflix-select" style="width:100%;">
+                    <option value="debut">Guionista Debutante</option>
+                    <option value="emerging">Guionista Emergente</option>
+                    <option value="proven" selected>Guionista Consolidado (title.crew)</option>
+                    <option value="auteur_hitmaker">Showrunner / Guionista Hitmaker</option>
+                  </select>
+                </div>
+                <div>
+                  <label>Star Power Elenco (nconst)</label>
+                  <select id="ml-sim-cast" class="netflix-select" style="width:100%;">
+                    <option value="newcomers">Elenco Nuevo (0 créditos previos)</option>
+                    <option value="local_stars">Talento Local Reconocido</option>
+                    <option value="proven" selected>Protagonistas con Exportación Previa</option>
+                    <option value="global_stars">Elenco Multi-Estelar Internacional</option>
+                  </select>
+                </div>
+                <div>
+                  <label>Concepto / Título Pre-Producción (SVD)</label>
+                  <input type="text" id="ml-sim-pitch" class="netflix-select" value="Conspiración financiera y supervivencia internacional" style="width:100%;">
+                </div>
+              </div>
+              <div style="margin-top:10px; font-size:11.5px; color:#ccc; display:flex; gap:16px; flex-wrap:wrap;">
+                <label style="cursor:pointer; display:inline-flex; align-items:center; gap:6px;">
+                  <input type="checkbox" id="ml-sim-bridge" checked style="accent-color:#38bdf8;">
+                  Elenco Puente Multi-Mercado
+                </label>
+                <label style="cursor:pointer; display:inline-flex; align-items:center; gap:6px;">
+                  <input type="checkbox" id="ml-sim-ip" style="accent-color:#e50914;">
+                  Adaptación de IP / Franquicia Previa
+                </label>
+              </div>
+              <div style="margin-top:12px; display:flex; align-items:center; justify-content:space-between; gap:14px; flex-wrap:wrap;">
+                <div style="flex:1; min-width:180px;">
+                  <label style="font-size:11px; color:#aaa;">Presupuesto Unitario Planeado (USD 2024): <strong id="ml-sim-budget-lbl" style="color:#fff;">USD 6.0M</strong></label>
+                  <input type="range" id="ml-sim-budget" min="1.5" max="35" step="0.5" value="6.0" style="width:100%; accent-color:#e50914;">
+                </div>
+                <button id="btn-run-ml-sim" class="btn-play" style="padding:9px 18px; font-size:13px;">&#9889; Predecir con Modelos ML</button>
+              </div>
+              <div id="ml-sim-output-box" style="margin-top:14px;"></div>
+            </div>
+
+            <div style="background:#141414; border:1px solid rgba(255,255,255,0.08); border-radius:8px; padding:18px;">
+              <h4 style="font-size:15px; font-weight:700; margin-bottom:4px;">Recomendador Híbrido v14 Internacional (CF 100% + LambdaMART)</h4>
+              <p style="font-size:11.5px; color:#8b949e; margin-bottom:10px;">
+                Benchmark Leave-One-Out sobre usuarios humanos reales en cine 100% internacional (sin EE. UU.):
+              </p>
+              <div id="ml-recommender-summary-cards" style="margin-bottom:10px;"></div>
+              <div id="ml-plotly-rec-pr" style="height:245px;"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="ml-tab-pane" id="ml-pane-pr_roc">
+          <div class="maps-analytics-grid" style="margin-bottom: 14px;">
+            <div style="background:#141414; border:1px solid rgba(255,255,255,0.07); border-radius:8px; padding:12px;">
+              <h4 style="font-size:13.5px; margin-bottom:4px;">Curvas Precision-Recall (PR-AUC) — Modelo 1: Éxito (Validation 15%)</h4>
+              <div id="ml-plotly-pr-m1" style="height:290px;"></div>
+            </div>
+            <div style="background:#141414; border:1px solid rgba(255,255,255,0.07); border-radius:8px; padding:12px;">
+              <h4 style="font-size:13.5px; margin-bottom:4px;">Curvas Precision-Recall (PR-AUC) — Modelo 2: Internacionalización (Validation 15%)</h4>
+              <div id="ml-plotly-pr-m2" style="height:290px;"></div>
+            </div>
+          </div>
+          <div class="maps-analytics-grid" style="margin-bottom: 0;">
+            <div style="background:#141414; border:1px solid rgba(255,255,255,0.07); border-radius:8px; padding:12px;">
+              <h4 style="font-size:13.5px; margin-bottom:6px;">Curvas ROC — Modelo 1 (Éxito)</h4>
+              <div id="ml-plotly-roc-m1" style="height:260px;"></div>
+            </div>
+            <div style="background:#141414; border:1px solid rgba(255,255,255,0.07); border-radius:8px; padding:12px;">
+              <h4 style="font-size:13.5px; margin-bottom:6px;">Curvas ROC — Modelo 2 (Internacionalización)</h4>
+              <div id="ml-plotly-roc-m2" style="height:260px;"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="ml-tab-pane" id="ml-pane-test_reality">
+          <div class="maps-analytics-grid" style="margin-bottom: 14px;">
+            <div style="background:#141414; border:1px solid rgba(255,255,255,0.07); border-radius:8px; padding:12px;">
+              <h4 style="font-size:13.5px; margin-bottom:4px;">Contraste en Test (15%): Países Recomendados vs. Éxitos Reales</h4>
+              <div id="ml-plotly-country-contrast" style="height:310px;"></div>
+            </div>
+            <div style="background:#141414; border:1px solid rgba(255,255,255,0.07); border-radius:8px; padding:12px;">
+              <h4 style="font-size:13.5px; margin-bottom:4px;">Curva de Calibración Isotónica en Test (15%)</h4>
+              <div id="ml-plotly-calibration" style="height:310px;"></div>
+            </div>
+          </div>
+          <div id="ml-confusion-and-features-box" class="maps-analytics-grid" style="margin-bottom:0;"></div>
+        </div>
+
+        <div class="ml-tab-pane" id="ml-pane-tables_outliers">
+          <div id="ml-validation-tables-container"></div>
         </div>
       </div>
-    </details>
+    </div>
 
-    <!-- TABLA EJECUTIVA LIMPIA -->
-    <div class="ranking-table-container" style="margin-top: 18px;">
-      <div style="padding: 16px 20px; background: #121212; border-bottom: 1px solid #222; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
-        <h3 style="font-size: 16px; font-weight: 700;">Ranking de Mercados Internacionales</h3>
-        <input type="text" id="country-table-filter" class="netflix-select" placeholder="Filtrar país..." style="width: 220px;">
+    <!-- =======================================================================
+         VISTA 4: CASCADA DE DEPURACIÓN (SIN EE. UU.), CAUSALIDAD E HISTORIA
+         ======================================================================= -->
+    <div class="biz-view-pane" id="biz-pane-methodology">
+      <div class="waterfall-container" style="margin-bottom: 18px;">
+        <h3 style="font-size: 16px; font-weight: 700; margin-bottom: 4px;">Cascada de Depuración Poblacional (Waterfall — Catálogo 100% Internacional)</h3>
+        <p style="font-size: 12px; color: #8b949e; margin-bottom: 12px;">
+          Embudo determinístico desde la base bruta de IMDb hasta la exclusión estricta de producciones estadounidenses (Hollywood) en la interfaz y en los modelos.
+        </p>
+        <div id="waterfall-funnel-container"></div>
       </div>
-      <div style="overflow-x:auto;">
-        <table class="ranking-table" id="exec-ranking-table">
-          <thead>
-            <tr>
-              <th>#</th>
-              <th class="sortable" data-sort="pais">País &#8597;</th>
-              <th class="sortable active-sort" data-sort="potential_score">Potencial &#9662;</th>
-              <th class="sortable" data-sort="bias_adjusted_score">s/Sesgo &#8597;</th>
-              <th class="sortable" data-sort="median_budget_usd_m">Costo USD &#8597;</th>
-              <th class="sortable" data-sort="rating_bayesiano_medio">Nota &#8597;</th>
-              <th class="sortable" data-sort="promedio_regiones">Regiones &#8597;</th>
-              <th class="sortable" data-sort="multiplicador_doblaje">Doblaje &#8597;</th>
-              <th class="sortable" data-sort="millones_horas_netflix">Horas Top 10 &#8597;</th>
-              <th>Estrategia</th>
-            </tr>
-          </thead>
-          <tbody id="ranking-table-body"></tbody>
-        </table>
+
+      <div class="maps-analytics-grid" style="margin-bottom: 0;">
+        <div class="map-card-container">
+          <h3 style="font-size: 15.5px; font-weight: 700; margin-bottom: 6px;">Efecto Causal de la Localización Multi-Idioma (&ge;4 idiomas)</h3>
+          <div id="dubbing-bar-plotly" class="plotly-chart-box" style="height: 240px;"></div>
+          <div id="causal-dubbing-box" class="causal-inference-box"></div>
+          <details class="minimal-drawer" style="margin-top: 12px;">
+            <summary>Comparador directo entre dos mercados</summary>
+            <div style="padding-top: 10px;">
+              <div style="display: flex; gap: 6px; align-items: center; margin-bottom: 8px;">
+                <select id="h2h-select-a" class="netflix-select" style="font-size: 11.5px;"></select>
+                <span style="color: #888; font-size: 11px;">vs</span>
+                <select id="h2h-select-b" class="netflix-select" style="font-size: 11.5px;"></select>
+              </div>
+              <div id="h2h-comparison-box" style="background: #141414; border: 1px solid rgba(255,255,255,0.07); border-radius: 6px; padding: 10px; font-size: 12px;"></div>
+            </div>
+          </details>
+        </div>
+        <div class="map-card-container">
+          <h3 style="font-size: 15.5px; font-weight: 700; margin-bottom: 6px;">Evolución Histórica por Eras Tecnológicas (1980–2024)</h3>
+          <div id="history-eras-plotly" class="plotly-chart-box" style="height: 280px;"></div>
+        </div>
       </div>
     </div>
 

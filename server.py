@@ -197,13 +197,29 @@ def build_spanish_fallback_synopsis(item: dict) -> str:
 
 
 def enrich_records_with_cast_and_country(records: list, deduplicate: bool = True, limit: int = 15) -> list:
-    """Agrega formato de país, géneros en español, sinopsis en español, actores e indicador de serie."""
+    """Agrega formato de país, título en español, géneros en español, sinopsis, actores y filtra 100% EE. UU."""
+    intl_records = []
     for item in records:
         tconst = item.get("tconst", "")
-        c_code = item.get("domestic_region", "")
+        c_code = str(item.get("domestic_region", "") or "").upper()
         if tconst in TMDB_CACHE and TMDB_CACHE[tconst].get("country"):
-            c_code = TMDB_CACHE[tconst]["country"]
+            ocs = [str(x).upper() for x in (TMDB_CACHE[tconst].get("origin_countries") or []) if len(str(x)) == 2]
+            c_code = ocs[0] if ocs else str(TMDB_CACHE[tconst]["country"]).upper()
             item["domestic_region"] = c_code
+
+        # Barrera universal: ninguna obra estadounidense o sin país válido puede llegar a la interfaz de Netflix
+        if c_code in ("US", "UNKNOWN", "XWW", "XWG", ""):
+            continue
+
+        cached_title_es = str(TMDB_CACHE.get(tconst, {}).get("title_es") or "").strip()
+        orig_title = str(item.get("originalTitle") or "").strip()
+        if cached_title_es and re.search(r"[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]", cached_title_es):
+            item["display_title"] = cached_title_es
+        elif orig_title and c_code in ("AR", "ES", "MX", "CO", "CL", "UY", "PE", "BR", "PT", "FR", "IT") and re.search(r"[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]", orig_title):
+            item["display_title"] = orig_title
+        else:
+            item["display_title"] = item.get("primaryTitle", "")
+
         item["pais_origen"] = formatear_pais(c_code)
         item["top10_netflix"] = "★ Hit Global" if item.get("in_netflix_top10") == 1 else ""
         item["genres_es"] = traducir_generos(item.get("genres"))
@@ -229,10 +245,11 @@ def enrich_records_with_cast_and_country(records: list, deduplicate: bool = True
         cached_ov = TMDB_CACHE.get(tconst, {}).get("overview_es") or TMDB_CACHE.get(tconst, {}).get("overview")
         item["overview_es"] = cached_ov if cached_ov else build_spanish_fallback_synopsis(item)
         item["trailer_key"] = TMDB_CACHE.get(tconst, {}).get("trailer_key")
+        intl_records.append(item)
 
     if deduplicate:
-        return deduplicate_records_by_title(records, limit=limit)
-    return records[:limit]
+        return deduplicate_records_by_title(intl_records, limit=limit)
+    return intl_records[:limit]
 
 
 def get_or_create_profile(session_id: str) -> dict:
@@ -281,44 +298,65 @@ def get_initial_catalog():
     master_p = PARQUET_FILES["master"]
     
     hero_query = f"""
-    SELECT tconst, primaryTitle, titleType, domestic_region, startYear, runtimeMinutes, genres, 
+    SELECT tconst, primaryTitle, originalTitle, titleType, domestic_region, startYear, runtimeMinutes, genres, 
            bayesian_rating, num_regiones, numVotes, in_netflix_top10, netflix_horas_vistas
     FROM '{master_p.as_posix()}'
     WHERE domestic_region NOT IN ('US', 'UNKNOWN', 'XWW', 'XWG')
       AND (in_netflix_top10 = 1 AND bayesian_rating >= 7.6 AND numVotes >= 45000)
     ORDER BY netflix_horas_vistas DESC, bayesian_rating DESC
-    LIMIT 12;
+    LIMIT 14;
     """
     hero_df = con.execute(hero_query).df()
-    hero_items = [
-        it for it in enrich_records_with_cast_and_country(hero_df.to_dict(orient="records"), deduplicate=True, limit=8)
-        if it.get("domestic_region") != "US"
-    ][:5]
+    hero_items = enrich_records_with_cast_and_country(hero_df.to_dict(orient="records"), deduplicate=True, limit=5)
     hero_title = hero_items[0] if hero_items else {}
 
-    def fetch_carousel(where_clause: str, order_clause: str, limit: int = 15, allowed_countries: set | None = None) -> list:
+    def fetch_carousel(where_clause: str, order_clause: str, limit: int = 15, allowed_countries: set | None = None, max_per_country: int | None = None) -> list:
         q = f"""
-        SELECT tconst, primaryTitle, titleType, domestic_region, startYear, runtimeMinutes, genres, 
+        SELECT tconst, primaryTitle, originalTitle, titleType, domestic_region, startYear, runtimeMinutes, genres, 
                bayesian_rating, num_regiones, numVotes, in_netflix_top10, netflix_horas_vistas
         FROM '{master_p.as_posix()}'
         WHERE domestic_region NOT IN ('US', 'UNKNOWN', 'XWW', 'XWG')
           AND ({where_clause})
         ORDER BY {order_clause}
-        LIMIT {limit * 4};
+        LIMIT {limit * 5};
         """
         df = con.execute(q).df()
-        items = enrich_records_with_cast_and_country(df.to_dict(orient="records"), deduplicate=True, limit=limit * 2)
-        items = [it for it in items if it.get("domestic_region") != "US"]
+        items = enrich_records_with_cast_and_country(df.to_dict(orient="records"), deduplicate=True, limit=limit * 3)
         if allowed_countries:
             items = [it for it in items if it.get("domestic_region") in allowed_countries]
+        if max_per_country:
+            diverse_out = []
+            c_seen: dict[str, int] = {}
+            for it in items:
+                cc_i = str(it.get("domestic_region", ""))
+                if c_seen.get(cc_i, 0) < max_per_country:
+                    c_seen[cc_i] = c_seen.get(cc_i, 0) + 1
+                    diverse_out.append(it)
+                    if len(diverse_out) >= limit:
+                        break
+            return diverse_out
         return items[:limit]
 
     carousels = [
         {
-            "id": "trending",
-            "title": "Tendencias Globales (Top Horas Vistas en Streaming)",
-            "subtitle": "Títulos canónicos con mayor consumo acumulado en el Netflix Top 10 Oficial",
-            "items": fetch_carousel("in_netflix_top10 = 1 AND netflix_horas_vistas > 0 AND numVotes >= 15000", "netflix_horas_vistas DESC, numVotes DESC")
+            "id": "top10_intl_movies",
+            "title": "Top 10 Películas Internacionales Más Exitosas",
+            "subtitle": "Las 10 obras maestras del cine internacional con mayor éxito global, nota Bayesiana y alcance transfronterizo",
+            "items": fetch_carousel(
+                "titleType = 'movie' AND domestic_region NOT IN ('US', 'GB', 'CA', 'AU', 'NZ', 'CN', 'RU', 'IR', 'KP', 'BY', 'UNKNOWN', 'XWW', 'XWG') AND bayesian_rating >= 8.10 AND numVotes >= 200000",
+                "(bayesian_rating * 1.40 + LN(1 + numVotes) * 0.22 + LEAST(num_regiones, 55) * 0.015) DESC",
+                limit=10,
+                max_per_country=1,
+            )
+        },
+        {
+            "id": "trending_intl_series",
+            "title": "Series Internacionales Más Vistas en Streaming",
+            "subtitle": "Producciones episódicas fuera de EE. UU. con mayor consumo acumulado en Netflix Top 10",
+            "items": fetch_carousel(
+                "titleType IN ('tvSeries', 'tvMiniSeries') AND (in_netflix_top10 = 1 OR numVotes >= 65000)",
+                "netflix_horas_vistas DESC, bayesian_rating DESC, numVotes DESC"
+            )
         },
         {
             "id": "intl_hidden_gems_home",
@@ -557,10 +595,11 @@ def get_my_list_catalog(body: dict):
 
     placeholders = ",".join(["?"] * len(safe_ids))
     q = f"""
-    SELECT tconst, primaryTitle, titleType, domestic_region, startYear, runtimeMinutes, genres, 
+    SELECT tconst, primaryTitle, originalTitle, titleType, domestic_region, startYear, runtimeMinutes, genres, 
            bayesian_rating, num_regiones, numVotes, in_netflix_top10, netflix_horas_vistas
     FROM '{master_p.as_posix()}'
     WHERE tconst IN ({placeholders})
+      AND domestic_region NOT IN ('US', 'UNKNOWN', 'XWW', 'XWG')
     """
     df = con.execute(q, safe_ids).df()
     saved_items = enrich_records_with_cast_and_country(df.to_dict(orient="records"), deduplicate=False, limit=100)
@@ -747,7 +786,12 @@ def search_catalog(q: str = Query(..., min_length=1), session_id: str = "default
 
     mapped_en_genre = GENRE_SEARCH_ES_TO_EN.get(effective_query.lower(), GENRE_SEARCH_ES_TO_EN.get(q_norm, effective_query))
 
-    mask_title = df["primaryTitle"].str.contains(effective_query, case=False, na=False, regex=False)
+    # Soportar coincidencia por título en español cacheado en TMDB (ej. "El secreto de sus ojos", "La casa de papel")
+    es_matched_tcs = {
+        tc for tc, info in TMDB_CACHE.items()
+        if isinstance(info, dict) and q_norm in strip_accents(str(info.get("title_es") or ""))
+    }
+    mask_title = df["primaryTitle"].str.contains(effective_query, case=False, na=False, regex=False) | df["tconst"].isin(es_matched_tcs)
     mask_actor = df["actors_str"].str.contains(effective_query, case=False, na=False, regex=False)
     mask_genre = df["genres"].str.contains(mapped_en_genre, case=False, na=False, regex=False)
 

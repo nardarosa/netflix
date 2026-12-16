@@ -37,8 +37,41 @@ from config import DATA_DIR, PARQUET_DIR, PARQUET_FILES
 from src.tmdb_client import TMDBClient
 
 OUT_BUDGETS_PARQUET = PARQUET_DIR / "empirical_movie_budgets.parquet"
+OUT_VERIFIED_COUNTRIES_PARQUET = PARQUET_DIR / "verified_production_countries.parquet"
 MACRO_REF_FILE = DATA_DIR / "macro_internet_population_reference.json"
 CACHE_FILE = DATA_DIR / "tmdb_titles_cache.json"
+
+TMDB_COUNTRY_NAME_TO_ISO2: dict[str, str] = {
+    "United States of America": "US", "United Kingdom": "GB", "India": "IN", "Japan": "JP",
+    "France": "FR", "Germany": "DE", "Italy": "IT", "Spain": "ES", "Canada": "CA",
+    "South Korea": "KR", "Brazil": "BR", "Mexico": "MX", "Argentina": "AR", "Australia": "AU",
+    "China": "CN", "Hong Kong": "HK", "Russia": "RU", "Soviet Union": "RU", "Turkey": "TR",
+    "Sweden": "SE", "Denmark": "DK", "Norway": "NO", "Finland": "FI", "Iceland": "IS",
+    "Poland": "PL", "Netherlands": "NL", "Belgium": "BE", "Switzerland": "CH", "Austria": "AT",
+    "Ireland": "IE", "New Zealand": "NZ", "Taiwan": "TW", "Thailand": "TH", "Indonesia": "ID",
+    "Philippines": "PH", "Czech Republic": "CZ", "Czechoslovakia": "CZ", "Hungary": "HU",
+    "Romania": "RO", "Serbia": "RS", "Yugoslavia": "RS", "Greece": "GR", "Portugal": "PT",
+    "Colombia": "CO", "Chile": "CL", "Peru": "PE", "Uruguay": "UY", "Venezuela": "VE",
+    "Iran": "IR", "Israel": "IL", "Egypt": "EG", "South Africa": "ZA", "Nigeria": "NG",
+    "Pakistan": "PK", "Bangladesh": "BD", "Vietnam": "VN", "Malaysia": "MY", "Singapore": "SG",
+    "Ukraine": "UA", "Croatia": "HR", "Bulgaria": "BG", "Morocco": "MA", "Lebanon": "LB",
+}
+
+LANG_PRIMARY_ISO2: dict[str, str] = {
+    "hi": "IN", "ta": "IN", "te": "IN", "ml": "IN", "kn": "IN", "bn": "IN", "mr": "IN", "pa": "IN",
+    "ja": "JP", "ko": "KR", "tr": "TR", "th": "TH", "id": "ID", "tl": "PH", "vi": "VN",
+    "pl": "PL", "ro": "RO", "hu": "HU", "cs": "CZ", "da": "DK", "sv": "SE", "no": "NO", "nb": "NO",
+    "fi": "FI", "is": "IS", "nl": "NL", "it": "IT", "el": "GR", "ru": "RU", "uk": "UA", "fa": "IR", "he": "IL",
+}
+
+PLURICENTRIC_LANG_ISOS: dict[str, set[str]] = {
+    "es": {"AR", "ES", "MX", "CO", "CL", "UY", "PE", "VE"},
+    "pt": {"BR", "PT"},
+    "fr": {"FR", "BE", "CA", "CH", "MA", "LB"},
+    "de": {"DE", "AT", "CH"},
+    "zh": {"HK", "TW", "CN", "SG"},
+    "cn": {"HK", "TW", "CN", "SG"},
+}
 
 # Tasas de conversión históricas representativas hacia USD nominal para unidades monetarias de Wikidata (P2130)
 WIKIDATA_CURRENCY_TO_USD: dict[str, float] = {
@@ -398,7 +431,98 @@ def build_empirical_budgets_dataset(local_seed_dir: Path | None = None, max_extr
     print(f"    • Total obras únicas con presupuesto real verificado: {cov['total_empirical_budgets']:,}")
     print(f"    • Obras INTERNACIONALES (no-US) cruzadas en Catálogo Maestro: {cov['matched_in_master_intl']:,} ({cov['intl_countries_covered']} países)")
     print(f"    • Obras INTERNACIONALES (no-US) cruzadas en Ventana ML 2015–2023: {cov['matched_ml_2015_2023_intl']:,}")
+
+    export_verified_production_countries(local_seed_dir=local_seed_dir)
     return df_dedup
+
+
+def export_verified_production_countries(local_seed_dir: Path | None = None) -> pd.DataFrame:
+    """
+    Extrae los países productores verificados (`production_countries` + `original_language`) de los
+    dumps públicos TMDB-IMDb y de la caché oficial TMDB API (`4.500+` películas y series) para erradicar
+    obras de Hollywood camufladas en `title.akas` por pistas de doblaje regional (ej. Hindi/Japonés).
+    """
+    master_p = PARQUET_FILES["master"]
+    anom_p = PARQUET_DIR / "ml_raw_anomalies_2015_2023.parquet"
+    con = duckdb.connect()
+    union_anom = f"UNION SELECT tconst, domestic_region FROM '{anom_p.as_posix()}'" if anom_p.exists() else ""
+    target_df = con.execute(f"SELECT tconst, domestic_region FROM '{master_p.as_posix()}' {union_anom}").df()
+    existing_reg_map = dict(zip(target_df["tconst"].tolist(), target_df["domestic_region"].tolist()))
+
+    pc_frames: list[pd.DataFrame] = []
+    if local_seed_dir is not None and local_seed_dir.exists():
+        seed_specs = [
+            (local_seed_dir / "hf_tmdb_imdb.parquet", "tconst", 1),
+            (local_seed_dir / "ada_tmdb_0.parquet", "imdb_id", 2),
+            (local_seed_dir / "ada_tmdb_1.parquet", "imdb_id", 2),
+        ]
+        for pq_p, id_c, prio in seed_specs:
+            if pq_p.exists() and pq_p.stat().st_size > 1_000_000:
+                sub = con.execute(f"""
+                    SELECT
+                        TRIM(CAST({id_c} AS VARCHAR)) AS tconst,
+                        production_countries,
+                        COALESCE(original_language, '') AS original_language,
+                        {prio} AS prio
+                    FROM '{pq_p.as_posix()}'
+                    WHERE {id_c} IS NOT NULL
+                      AND production_countries IS NOT NULL
+                      AND TRIM(production_countries) != ''
+                """).df()
+                sub = sub[sub["tconst"].isin(existing_reg_map)]
+                pc_frames.append(sub)
+    con.close()
+
+    resolved_rows: dict[str, tuple[str, str, str]] = {}
+    if pc_frames:
+        df_pc_all = pd.concat(pc_frames, ignore_index=True).sort_values("prio").drop_duplicates("tconst")
+        for row in df_pc_all.itertuples(index=False):
+            parts = [x.strip() for x in str(row.production_countries).split(",") if x.strip()]
+            isos = [TMDB_COUNTRY_NAME_TO_ISO2[p] for p in parts if p in TMDB_COUNTRY_NAME_TO_ISO2]
+            if not isos:
+                continue
+            ol = str(row.original_language or "").strip().lower()
+            prev_c = str(existing_reg_map.get(row.tconst, ""))
+
+            chosen = None
+            lang_c = LANG_PRIMARY_ISO2.get(ol)
+            if lang_c and (lang_c in isos or isos != ["US"]):
+                chosen = lang_c if lang_c in isos else isos[0]
+            elif ol in PLURICENTRIC_LANG_ISOS:
+                valid_set = PLURICENTRIC_LANG_ISOS[ol]
+                in_valid = [c for c in isos if c in valid_set]
+                if in_valid:
+                    chosen = prev_c if prev_c in in_valid else in_valid[0]
+            if chosen is None:
+                if ol == "en" and "US" in isos:
+                    chosen = "US"
+                elif prev_c in isos:
+                    chosen = prev_c
+                else:
+                    chosen = isos[0]
+            resolved_rows[str(row.tconst)] = (chosen, ol, "TMDB_IMDb_OpenDump")
+
+    # Prioridad máxima: caché verificada por TMDB Official API (cubre top 2.450+ series de TV y películas)
+    if CACHE_FILE.exists():
+        cache = json.loads(CACHE_FILE.read_text(encoding="utf-8"))
+        for tc, info in cache.items():
+            if tc in existing_reg_map and isinstance(info, dict) and info.get("country"):
+                cc = str(info["country"]).strip().upper()
+                ocs = [str(x).upper() for x in (info.get("origin_countries") or []) if len(str(x)) == 2]
+                if len(cc) == 2:
+                    # Si es serie en inglés co-producida con US pero origin_countries empieza en GB (ej. The Crown), conservar GB
+                    resolved_rows[tc] = (ocs[0] if ocs else cc, str(info.get("original_language") or ""), "TMDB_Official_API")
+
+    if not resolved_rows:
+        return pd.DataFrame()
+
+    df_ver = pd.DataFrame(
+        [(tc, v[0], v[1], v[2]) for tc, v in resolved_rows.items()],
+        columns=["tconst", "verified_country", "original_language", "verification_source"],
+    )
+    df_ver.to_parquet(OUT_VERIFIED_COUNTRIES_PARQUET, engine="pyarrow", compression="snappy", index=False)
+    print(f"[✓] Guardado {OUT_VERIFIED_COUNTRIES_PARQUET.name} ({len(df_ver):,} orígenes de producción verificados).")
+    return df_ver
 
 
 if __name__ == "__main__":
