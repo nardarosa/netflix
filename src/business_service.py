@@ -78,15 +78,15 @@ def build_dynamic_potential_countries(con) -> dict:
     """).df()
     lang_map = {r["codigo_pais"]: r for _, r in lang_df.iterrows()}
 
-    causal_genre_file = REPORTS_DIR / "causal_dubbing_and_genre_matrix.json"
-    causal_genre_data = {}
-    if causal_genre_file.exists():
+    localization_genre_file = REPORTS_DIR / "localization_and_genre_matrix.json"
+    localization_genre_data = {}
+    if localization_genre_file.exists():
         try:
-            causal_genre_data = json.loads(causal_genre_file.read_text(encoding="utf-8"))
+            localization_genre_data = json.loads(localization_genre_file.read_text(encoding="utf-8"))
         except Exception:
-            causal_genre_data = {}
+            localization_genre_data = {}
 
-    flagship_map = causal_genre_data.get("genre_specialization", {}).get("flagship_by_country", {})
+    flagship_map = localization_genre_data.get("genre_specialization", {}).get("flagship_by_country", {})
 
     ml_scores_p = BASE_DIR / "output" / "parquet" / "country_ml_greenlight_scores.parquet"
     ml_map = {}
@@ -259,9 +259,9 @@ def build_dynamic_potential_countries(con) -> dict:
         "recommended_hub": recommended_hub,
         "waterfall_funnel": waterfall_funnel,
         "tech_eras_history": tech_eras_history,
-        "causal_dubbing": causal_genre_data.get("causal_dubbing", {}),
-        "window_sensitivity_2021_2024": causal_genre_data.get("window_sensitivity_2021_2024", {}),
-        "genre_specialization": causal_genre_data.get("genre_specialization", {}),
+        "localization_association": localization_genre_data.get("localization_association", {}),
+        "window_sensitivity_2021_2024": localization_genre_data.get("window_sensitivity_2021_2024", {}),
+        "genre_specialization": localization_genre_data.get("genre_specialization", {}),
         "ml_investment_models": ml_report_data.get("stage4_selected_champions", {}),
         "global_benchmark": {
             "rating_bayesiano": bench_bayes,

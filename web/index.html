@@ -246,7 +246,7 @@
       <button class="biz-subnav-btn active" data-bizview="overview">Resumen y Mercados</button>
       <button class="biz-subnav-btn" data-bizview="capex">Portafolio CAPEX</button>
       <button class="biz-subnav-btn" data-bizview="mllab">Simulador y Modelos ML</button>
-      <button class="biz-subnav-btn" data-bizview="methodology">Causalidad y Depuración</button>
+      <button class="biz-subnav-btn" data-bizview="methodology">Depuración y Asociaciones</button>
     </div>
 
     <!-- KPIS MACRO SECUNDARIOS OCULTOS DE LA VISTA PRINCIPAL -->
@@ -466,9 +466,9 @@
       <div class="map-card-container ml-lab-wrapper" id="ml-models-lab-section" style="margin-bottom: 0;">
         <div class="map-card-header" style="align-items: flex-start;">
           <div>
-            <h3 style="font-size: 19px; font-weight: 800;">Simulador Greenlight y Pipeline ML Internacional (v14.1)</h3>
+            <h3 style="font-size: 19px; font-weight: 800;">Simulador de proyectos y modelos ML (producción internacional)</h3>
             <p style="font-size: 12.5px; color: #8b949e; max-width: 900px; margin-top: 3px;">
-              Entrenado exclusivamente sobre producciones internacionales (0% EE. UU.) con presupuestos reales CPI-2024, IDs canónicos <code>nconst</code> de directores y guionistas, validación 5-Fold CV, calibración Isotónica con cotas de Fréchet-Kolmogorov y explicabilidad <strong>TreeSHAP</strong>.
+              Entrenado con producciones internacionales (sin EE. UU.) usando solo variables pre-estreno: presupuesto real en USD 2024, historial de director, guionista y elenco. Validación cruzada 5-fold, calibración isotónica y explicación con <strong>TreeSHAP</strong>.
             </p>
           </div>
         </div>
@@ -600,9 +600,9 @@
             </div>
 
             <div style="background:#141414; border:1px solid rgba(255,255,255,0.08); border-radius:8px; padding:18px;">
-              <h4 style="font-size:15px; font-weight:700; margin-bottom:4px;">Recomendador Híbrido v14 Internacional (CF 100% + LambdaMART)</h4>
+              <h4 style="font-size:15px; font-weight:700; margin-bottom:4px;">Recomendador híbrido internacional (contenido + CF + LambdaMART)</h4>
               <p style="font-size:11.5px; color:#8b949e; margin-bottom:10px;">
-                Benchmark Leave-One-Out sobre usuarios humanos reales en cine 100% internacional (sin EE. UU.):
+                Evaluación leave-one-out con usuarios reales de MovieLens, catálogo internacional (sin EE. UU.):
               </p>
               <div id="ml-recommender-summary-cards" style="margin-bottom:10px;"></div>
               <div id="ml-plotly-rec-pr" style="height:245px;"></div>
@@ -654,7 +654,7 @@
     </div>
 
     <!-- =======================================================================
-         VISTA 4: CASCADA DE DEPURACIÓN (SIN EE. UU.), CAUSALIDAD E HISTORIA
+         VISTA 4: CASCADA DE DEPURACIÓN (SIN EE. UU.), ASOCIACIONES E HISTORIA
          ======================================================================= -->
     <div class="biz-view-pane" id="biz-pane-methodology">
       <div class="waterfall-container" style="margin-bottom: 18px;">
@@ -667,9 +667,9 @@
 
       <div class="maps-analytics-grid" style="margin-bottom: 0;">
         <div class="map-card-container">
-          <h3 style="font-size: 15.5px; font-weight: 700; margin-bottom: 6px;">Efecto Causal de la Localización Multi-Idioma (&ge;4 idiomas)</h3>
+          <h3 style="font-size: 15.5px; font-weight: 700; margin-bottom: 6px;">Localización multi-idioma (&ge;4 idiomas) y alcance regional: asociación ajustada</h3>
           <div id="dubbing-bar-plotly" class="plotly-chart-box" style="height: 240px;"></div>
-          <div id="causal-dubbing-box" class="causal-inference-box"></div>
+          <div id="localization-assoc-box" class="causal-inference-box"></div>
           <details class="minimal-drawer" style="margin-top: 12px;">
             <summary>Comparador directo entre dos mercados</summary>
             <div style="padding-top: 10px;">
@@ -847,10 +847,9 @@
     </div>
 
     <div style="margin-top: 8px; border-top: 1px solid #2a2a2a; padding-top: 8px;">
-      <strong style="color: #ddd; font-size: 10px; text-transform: uppercase;">📊 Evaluación Usuarios Reales MovieLens (Zero-Leakage @ K=10):</strong>
+      <strong style="color: #ddd; font-size: 10px; text-transform: uppercase;">📊 Evaluación con usuarios de MovieLens (leave-one-out, K=10):</strong>
       <div id="debug-offline-benchmark" style="margin-top: 4px; background: #151515; border: 1px solid #282828; border-radius: 4px; padding: 6px 8px; font-size: 10px; color: #bbb; line-height: 1.45;">
-        <div><strong style="color:#46d369;">Híbrido v13 (CF 100% + LambdaMART + Decay):</strong> Recall@10 <strong>5.75%</strong> (11.5x vs Géneros) | NDCG <strong>0.029</strong></div>
-        <div style="color:#888;">Contenido+Grafo: 3.75% • Pop: 2.75% • Géneros: 0.50% (400 usuarios reales)</div>
+        <div style="color:#888;">Cargando métricas desde recommender_metrics.json…</div>
       </div>
     </div>
 

@@ -149,7 +149,7 @@ def render_figure_4_outliers_and_coldstart(metrics: dict, clean_train_runtimes: 
         fig,
         action_title=f"Depurar metraje, integrar presupuestos reales y sumar guionistas rescata {fmt_int_es(n_rescued_wri)} debutantes",
         subtitle=f"Diagnóstico exclusivo sobre Train Internacional sin EE. UU. (70%, N = {fmt_int_es(n_train)} obras, {fmt_int_es(n_real_bud_tr)} con presupuesto real verificado)",
-        footnote="Fuente: Pipeline ML v14.0 (100% Internacional sin EE. UU. + empirical_movie_budgets.parquet CPI-2024 + IDs canónicos nconst).",
+        footnote="Fuente: Pipeline ML (100% Internacional sin EE. UU. + empirical_movie_budgets.parquet CPI-2024 + IDs canónicos nconst).",
     )
 
     out_p = FIGURES_DIR / "4_analisis_y_tratamiento_outliers_train.png"
@@ -254,7 +254,7 @@ def render_figure_5_model_comparison_bars(metrics: dict) -> Path:
         fig,
         action_title="Gradient Boosting lidera la precisión de inversión internacional (PR-AUC) con mínima varianza 5-Fold",
         subtitle=f"Comparación de 5 familias Country-Blind sin EE. UU. en Validation (15%, N = {fmt_int_es(n_val_5)}) y 5-Fold CV en Train (N = {fmt_int_es(n_tr_5)})",
-        footnote="Fuente: Pipeline ML v14.0 (100% Internacional + Presupuestos Reales CPI-2024 + Isotonic OOF + IPSW) | Azul: Campeón seleccionado.",
+        footnote="Fuente: Pipeline ML (100% Internacional + Presupuestos Reales CPI-2024 + Isotonic OOF + IPSW) | Azul: Campeón seleccionado.",
     )
 
     out_p = FIGURES_DIR / "5_comparacion_modelos_barras_metricas.png"
@@ -387,7 +387,7 @@ def render_figure_6_validation_pr_and_roc_curves(metrics: dict) -> Path:
         fig,
         action_title=f"En obras internacionales, {c1_n} lidera éxito (PR-AUC {fmt_dec_es(c1_pr_v, 3)}) y {c2_n} alcanza {fmt_dec_es(c2_pr_v, 3)} en exportación",
         subtitle=f"Curvas Precision-Recall (izq., métrica decisiva bajo desbalance) y ROC (der.) sobre Validation sin EE. UU. (15%, N = {fmt_int_es(n_val_6)})",
-        footnote="Fuente: Pipeline ML v14.0 Internacional Country-Blind + Presupuestos Empíricos Reales CPI-2024 | Evaluación previa a Test.",
+        footnote="Fuente: Pipeline ML (país anonimizado) + Presupuestos Empíricos Reales CPI-2024 | Evaluación previa a Test.",
         title_y=0.965, subtitle_y=0.928,
     )
 
@@ -512,7 +512,7 @@ def render_figure_7_test_confusion_and_calibration(metrics: dict) -> Path:
         fig,
         action_title="En producciones internacionales nunca vistas (Test 15%), los campeones mantienen alta precisión y calibración fiel",
         subtitle=f"Evaluación única sobre el conjunto reservado Test sin EE. UU. (N = {fmt_int_es(n_test)} obras, 2015–2023) con umbrales congelados en Validation",
-        footnote="Fuente: Pipeline ML v14.0 (Presupuestos Reales CPI-2024 + IsotonicRegression Out-of-Fold: probabilidades alineadas a la diagonal 1:1).",
+        footnote="Fuente: Pipeline ML (Presupuestos Reales CPI-2024 + IsotonicRegression Out-of-Fold: probabilidades alineadas a la diagonal 1:1).",
         title_y=0.965, subtitle_y=0.928,
     )
 
@@ -643,7 +643,7 @@ def render_figure_8_country_investment_contrast(metrics: dict) -> Path:
         fig,
         action_title=f"El motor Country-Blind anticipa los mercados ganadores reales fuera de muestra (Spearman ρ = {fmt_dec_es(rho, 2)})",
         subtitle=f"Contraste entre predicciones ex-ante internacionales (sin EE. UU.) y éxitos reales en Test reservado (15%, N = {fmt_int_es(n_test_8)})",
-        footnote="Fuente: Motor 3 v14.0 (Presupuestos Reales CPI-2024 + Empirical Bayes m0 = 18 + 90% LCB + Curva suave de Hill).",
+        footnote="Fuente: Ranking de países (Presupuestos Reales CPI-2024 + Empirical Bayes m0 = 18 + 90% LCB + Curva suave de Hill).",
     )
 
     out_p = FIGURES_DIR / "8_contraste_inversion_paises_test_vs_realidad.png"
@@ -654,8 +654,8 @@ def render_figure_8_country_investment_contrast(metrics: dict) -> Path:
 
 def render_figure_9_recommender_pr_curve(metrics: dict) -> Path:
     """
-    Figura 9 (SWD): Curva Precision@K vs Recall@K sobre 400 usuarios humanos reales de MovieLens,
-    con las 3 arquitecturas baseline en gris sin marcadores y foco exclusivo en LambdaMART v13.
+    Figura 9 (SWD): Curva Precision@K vs Recall@K sobre las sesiones de evaluación de MovieLens,
+    con las 3 arquitecturas baseline en gris sin marcadores y foco en el híbrido con LambdaMART.
     """
     apply_swd_rcparams()
     from src.stage5_recommender import CrossBorderRecommender
@@ -789,7 +789,7 @@ def render_figure_9_recommender_pr_curve(metrics: dict) -> Path:
             ha=ha_b, va="center", fontsize=8.8, color=SWD_PALETTE["context_dark"],
         )
 
-    # Protagonista en primer plano: Híbrido v14 (CF 100% + LambdaMART + Recency Decay)
+    # Protagonista en primer plano: híbrido con LambdaMART
     rc_h, pc_h = curves["Hibrido_NLP_Grafo_v5"]["rec"], curves["Hibrido_NLP_Grafo_v5"]["prec"]
     ax.plot(rc_h, pc_h, color=SWD_PALETTE["accent"], linewidth=3.2, zorder=5)
 
@@ -798,7 +798,7 @@ def render_figure_9_recommender_pr_curve(metrics: dict) -> Path:
 
     # Etiqueta directa libre de colisiones sobre el extremo final del protagonista
     ax.annotate(
-        f"Híbrido v14 LambdaMART\n({fmt_dec_es(rc_h[-1], 1, '%')} recuperado @K=100)",
+        f"Híbrido + LambdaMART\n({fmt_dec_es(rc_h[-1], 1, '%')} recuperado @K=100)",
         xy=(rc_h[-1], pc_h[-1]),
         xytext=(rc_h[-1] - 0.8, pc_h[-1] + 0.48),
         ha="center", va="bottom", fontsize=9.6, fontweight="bold", color=SWD_PALETTE["accent"],

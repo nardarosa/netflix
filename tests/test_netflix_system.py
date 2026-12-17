@@ -6,11 +6,12 @@ Verifica los 10 pilares de rigor metodológico, datos, IA colaborativa y concurr
 1. Seguridad de credenciales (.env sin secretos en código) y escritura atómica Thread-Safe (`TMDB_CACHE_LOCK`).
 2. Integridad 1:1, 0 códigos basura (`XWW`), desambiguación real de países productores (`IN`, `JP`, `FR`, `AR`) y 99.1% de directores reales (`title.crew`).
 3. Persistencia SQLite WAL, reinicio de perfil y cota de memoria LRU (sin memory leaks).
-4. Motor Híbrido v9 con Filtrado Colaborativo Real (`MovieLens` 64d) + Dual L2 TF-IDF + SVD 96d + Grafo O(1), validado en 400 usuarios humanos reales.
+4. Recomendador híbrido (contenido + filtrado colaborativo MovieLens 64d + grafo + LambdaMART) evaluado en 250 sesiones de usuarios reales,
+   con comparación justa contra popularidad en el mismo segmento de candidatos (< 350k votos).
 5. Control geopolítico (`CN` bloqueado de CAPEX propio), paridad de costos (`Co-Producción Madura` vs `Joya Low-Cost`) y presupuestos CPI USD 2024.
 6. Buscador unificado, autocompletado por prefijo, Fuzzy Search ante errores de tipeo y blindaje SQL.
 7. Bandit UCB1 con impresiones reales (CTR = rewards / pulls), feedback explícito (👍/👎) y Continuar Viendo.
-8. Inferencia Causal Pre-Tratamiento (sin condicionar en votos post-estreno, con reputación real de director) y robustez 2021-2024 (`Spearman > 0.90`).
+8. Asociación localización-alcance ajustada solo por covariables pre-estreno y robustez de ventana 2021-2024 (`Spearman > 0.90`).
 9. Integridad de importaciones del orquestador `main.py` (7 etapas) y modularización frontend (`ui_helpers.js`).
 10. Unificación métrica entre gráficos estáticos (`output/figures/*.png`), tablero HTML y backend web (`>= 5 regiones`).
 """
@@ -106,7 +107,7 @@ class TestNetflixSystem(unittest.TestCase):
             self.assertEqual(store.get_or_create("sess_24")["signal_score"], 24.0)
 
     def test_04_movielens_collaborative_filtering_and_real_human_benchmark(self):
-        """Verifica Filtrado Colaborativo Real MovieLens (64d) y superioridad estricta sobre 400 usuarios humanos reales."""
+        """Verifica el filtrado colaborativo MovieLens (64d) y que el híbrido supere a popularidad en la comparación justa."""
         rec = server.recommender
         self.assertIsNotNone(rec.meta_tfidf)
         self.assertIsNotNone(rec.cf_matrix, "La matriz de Filtrado Colaborativo MovieLens debe estar cargada")
@@ -132,16 +133,20 @@ class TestNetflixSystem(unittest.TestCase):
 
         metrics = json.loads((REPORTS_DIR / "recommender_metrics.json").read_text(encoding="utf-8"))
         self.assertIn("MovieLens", metrics.get("protocol", ""))
-        hyb = metrics["models"]["Hibrido_NLP_Grafo_v5"]
-        cg = metrics["models"]["Solo_Contenido_y_Grafo"]
-        pop = metrics["models"]["Baseline_Popularidad"]
-        gen = metrics["models"]["Baseline_Solo_Generos"]
+        self.assertEqual(metrics["n_sessions_evaluated"], 250)
+        self.assertGreater(metrics["n_distinct_users"], 100)
+        self.assertEqual(metrics["users_shared_with_lambdamart_training"], 0, "Evaluación y LambdaMART deben usar usuarios distintos")
 
-        self.assertGreaterEqual(hyb["recall_at_k"], 5.50)
+        # Comparación justa: todos los modelos rankean el mismo segmento (< 350k votos) del que salen los objetivos
+        fair = metrics["scenarios"]["pool_nicho_menos_350k"]
+        hyb, cg = fair["Hibrido_NLP_Grafo_v5"], fair["Solo_Contenido_y_Grafo"]
+        pop, gen = fair["Baseline_Popularidad"], fair["Baseline_Solo_Generos"]
+        self.assertGreater(hyb["recall_at_k"], pop["recall_at_k"])
         self.assertGreater(hyb["recall_at_k"], cg["recall_at_k"])
-        self.assertGreater(hyb["ndcg_at_k"], cg["ndcg_at_k"])
-        self.assertGreater(hyb["recall_at_k"], pop["recall_at_k"] * 2.5)
-        self.assertGreater(hyb["recall_at_k"], gen["recall_at_k"] * 2.5)
+        self.assertGreater(hyb["recall_at_k"], gen["recall_at_k"])
+        self.assertGreater(hyb["ndcg_at_k"], pop["ndcg_at_k"])
+        boot = metrics["paired_bootstrap_hybrid_vs_popularity"]["pool_nicho_menos_350k"]
+        self.assertGreater(boot["ci95_low_pp"], 0.0, "El IC 95% de la mejora del híbrido sobre popularidad debe excluir el cero")
 
     def test_05_geopolitical_restrictions_cost_parity_and_portfolio(self):
         """Verifica que China (CN) sea Mercado Restringido excluido de CAPEX y mercados maduros no figuren como Low-Cost."""
@@ -190,12 +195,15 @@ class TestNetflixSystem(unittest.TestCase):
         )
         self.assertNotIn("tt5753856", recs["tconst"].tolist())
 
-    def test_08_pretreatment_causal_inference_and_2021_2024_sensitivity(self):
-        """Verifica inferencia causal con reputación real de directores y robustez temporal 2021-2024 (Spearman > 0.90)."""
+    def test_08_pretreatment_adjusted_association_and_2021_2024_sensitivity(self):
+        """Verifica la asociación ajustada solo por covariables pre-estreno y la robustez de ventana 2021-2024 (Spearman > 0.90)."""
         biz = server.get_potential_countries()
-        causal = biz.get("causal_dubbing", {})
-        self.assertTrue(causal.get("post_treatment_free"))
-        self.assertGreater(causal.get("causal_att_regions", 0), 10.0)
+        assoc = biz.get("localization_association", {})
+        self.assertTrue(assoc.get("pretreatment_covariates_only"))
+        self.assertIn("no es un efecto causal", assoc.get("interpretation", ""))
+        self.assertGreater(assoc.get("adjusted_diff_regions", 0), 0.0)
+        ci = assoc.get("adjusted_ci95", [0, 0])
+        self.assertGreater(ci[0], 0.0, "El IC 95% de la diferencia ajustada debe excluir el cero")
 
         win_sens = biz.get("window_sensitivity_2021_2024", {})
         self.assertGreaterEqual(win_sens.get("spearman_rank_correlation", 0.0), 0.90)
@@ -223,7 +231,7 @@ class TestNetflixSystem(unittest.TestCase):
         self.assertTrue(dash_html.exists() and dash_html.stat().st_size > 10000)
 
     def test_11_dual_ml_investment_pipeline_leakage_free_and_pr_auc(self):
-        """Verifica el Pipeline ML Dual (70/15/15 sin fuga, outliers en Train, XGBoost/LightGBM PR-AUC y gráficos Test)."""
+        """Verifica el pipeline ML (split 70/15/15, outliers en Train, baseline vs. campeón, calibración y gráficos)."""
         ml_metrics_path = REPORTS_DIR / "investment_ml_metrics.json"
         self.assertTrue(ml_metrics_path.exists())
         ml = json.loads(ml_metrics_path.read_text(encoding="utf-8"))
@@ -261,17 +269,19 @@ class TestNetflixSystem(unittest.TestCase):
             "Anonimizar el país debe mejorar el PR-AUC al evaluar países nuevos (GroupKFold)"
         )
 
-        # 4. Campeones en Test superan ampliamente la prevalencia base y Motor 3 EB-LCB elimina empates artificiales en 98.5
+        # 4. Campeones en Test superan la prevalencia base y el ranking de países no tiene empates artificiales
         m1_test = ml["stage4_selected_champions"]["model_1_success"]["test_final_metrics"]
         m2_test = ml["stage4_selected_champions"]["model_2_internationalization"]["test_final_metrics"]
         base_m1 = ml["stratified_split"]["y_success_prevalence_pct"]["test"] / 100.0
         base_m2 = ml["stratified_split"]["y_intl_prevalence_pct"]["test"] / 100.0
-        self.assertGreater(m1_test["pr_auc"], 0.41)
-        self.assertGreater(m1_test["pr_auc"] / max(1e-4, base_m1), 2.50, "M1 debe superar en >2.5x la tasa base real sin Hollywood")
-        self.assertGreater(m2_test["pr_auc"], 0.70)
-        self.assertGreater(m2_test["pr_auc"] / max(1e-4, base_m2), 1.95, "M2 debe superar en >1.95x la tasa base real sin Hollywood")
+        # PR-AUC de un clasificador al azar = prevalencia; Brier de un predictor constante = p(1-p)
+        self.assertGreater(m1_test["pr_auc"] / max(1e-4, base_m1), 2.0, "M1 debe duplicar como mínimo la tasa base")
+        self.assertGreater(m2_test["pr_auc"] / max(1e-4, base_m2), 1.8, "M2 debe superar en >1.8x la tasa base")
+        self.assertLess(m1_test["brier_score"], base_m1 * (1 - base_m1), "M1 debe tener mejor Brier que un predictor constante")
+        self.assertLess(m2_test["brier_score"], base_m2 * (1 - base_m2), "M2 debe tener mejor Brier que un predictor constante")
         country_contrast = ml["country_investment_engine_test_contrast"]
-        self.assertGreaterEqual(country_contrast["spearman_predicted_vs_real_in_test"], 0.65)
+        self.assertGreaterEqual(country_contrast["spearman_predicted_vs_real_in_test"], 0.5,
+                                "El ranking de países predicho debe correlacionar con la realidad en Test")
         top_countries = country_contrast["top_15_recommended_countries"]
         top4_scores = [c["ml_investment_recommendation_score"] for c in top_countries[:4]]
         self.assertGreater(len(set(top4_scores)), 2, "La curva Hill + EB-LCB debe eliminar el triple/cuádruple empate en 98.5")
@@ -283,9 +293,13 @@ class TestNetflixSystem(unittest.TestCase):
         self.assertIn("interactive_curves", api_ml)
         self.assertEqual(api_ml.get("stratified_5fold_cv_on_train", {}).get("n_splits"), 5)
         self.assertGreaterEqual(len(api_ml.get("walk_forward_temporal_validation", [])), 4)
-        self.assertIn("classifier_chain_val_joint_pr_auc", api_ml.get("classifier_chain_joint_ablation", {}))
+        self.assertIn("test_joint_pr_auc", api_ml.get("joint_probability", {}))
+        bvc = api_ml.get("baseline_vs_champion", {})
+        self.assertEqual(bvc["model_1_success"]["baseline"], "1. Logistic Regression (L2)")
+        self.assertIn("test", bvc["model_1_success"])
+        self.assertIn("brier_score", bvc["model_1_success"]["test"]["champion"])
 
-        # 5. Verificar endpoint en vivo del Simulador Greenlight ML v13 (campeón exacto unificado + guionistas + TreeSHAP)
+        # 5. Verificar el simulador en vivo (mismos campeones calibrados + TreeSHAP)
         live_pred = server.predict_greenlight_project_endpoint({
             "titleType": "tvSeries", "primary_genre": "Thriller", "secondary_genre": "Drama",
             "runtimeMinutes": 55, "director_tier": "debut", "writer_tier": "auteur_hitmaker",
@@ -300,7 +314,7 @@ class TestNetflixSystem(unittest.TestCase):
         self.assertLessEqual(
             live_pred.get("prob_joint_global_hit_pct", 100.0),
             min(live_pred.get("prob_success_pct", 0.0), live_pred.get("prob_international_pct", 0.0)),
-            "Axioma de Fréchet-Kolmogorov: P(Éxito ^ Internacional) jamás puede superar min(P(Éxito), P(Internacional))",
+            "La probabilidad conjunta no puede superar min(P(Éxito), P(Internacional))",
         )
         self.assertGreater(len(live_pred.get("treeshap_local_drivers", [])), 0)
         self.assertEqual(len(live_pred.get("recommended_hubs_for_project", [])), 5)

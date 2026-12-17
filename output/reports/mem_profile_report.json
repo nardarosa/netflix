@@ -22,5 +22,48 @@
             "parquet_size_mb": 0.25,
             "elapsed_seconds": 0.27
         }
-    ]
+    ],
+    "memory_profile_existing_parquets": {
+        "timestamp": "2026-12-16 20:43:28",
+        "note": "tracemalloc mide la memoria asignada por Python; no ve buffers de Arrow ni de DuckDB (C++), por eso dataframe_memory_mb puede superar al pico de tracemalloc. process_peak_mb es el pico del proceso completo.",
+        "results": [
+            {
+                "dataset": "title_basics.parquet",
+                "variant": "todas las columnas, tipos por defecto",
+                "rows_loaded": 1130064,
+                "dataframe_memory_mb": 282.45,
+                "python_heap_peak_mb": 207.09,
+                "python_heap_after_mb": 1.58,
+                "elapsed_seconds": 12.97
+            },
+            {
+                "dataset": "title_basics.parquet",
+                "variant": "4 columnas, 2015-2023, category/int16 (filtro en DuckDB)",
+                "rows_loaded": 311017,
+                "dataframe_memory_mb": 3.1,
+                "python_heap_peak_mb": 52.0,
+                "python_heap_after_mb": 0.01,
+                "elapsed_seconds": 0.47
+            },
+            {
+                "dataset": "title_ratings.parquet",
+                "variant": "todas las filas, float64/int64",
+                "rows_loaded": 1727016,
+                "dataframe_memory_mb": 122.39,
+                "python_heap_peak_mb": 135.58,
+                "python_heap_after_mb": 0.0,
+                "elapsed_seconds": 4.55
+            },
+            {
+                "dataset": "title_ratings.parquet",
+                "variant": "numVotes >= 100, float32/uint (filtro al leer)",
+                "rows_loaded": 434953,
+                "dataframe_memory_mb": 27.48,
+                "python_heap_peak_mb": 40.77,
+                "python_heap_after_mb": 0.0,
+                "elapsed_seconds": 1.19
+            }
+        ],
+        "process_peak_mb": 997.0
+    }
 }

@@ -246,7 +246,15 @@ def rebuild_true_domestic_countries():
     print(f"  -> master.parquet actualizado en {time.time() - t0:.1f}s. Top países desambiguados: {top_dist}")
 
 
-def build_movielens_collaborative_filtering():
+def build_movielens_collaborative_filtering(target_max_votes: int | None = 350_000):
+    """
+    Entrena el filtrado colaborativo (SVD 64d) con ratings de MovieLens y arma las sesiones de evaluación.
+
+    `target_max_votes`: los objetivos ocultos de cada sesión se eligen entre títulos con menos de ese número de
+    votos en IMDb (por defecto 350k, el segmento de "descubrimiento"). Con `None` se usa cualquier título.
+    `src/evaluate_recommender.py` reporta siempre dos escenarios (catálogo completo y pool < 350k) para que la
+    comparación contra popularidad sea transparente.
+    """
     t0 = time.time()
     ml_base = DATA_DIR / "movielens" / "ml-latest-small"
     links_p = ml_base / "links.csv"
@@ -275,9 +283,8 @@ def build_movielens_collaborative_filtering():
     ratings_df = pd.read_csv(ratings_p)
     merged = pd.merge(ratings_df, links_valid, on="movieId", how="inner")
 
-    # Reservar sesiones reales de evaluación Leave-One-Out 100% INTERNACIONALES (excluyendo EE. UU.)
-    # Evaluamos descubrimiento personalizado genuino (< 350k votos IMDb, evitando que Popularidad acierte por repetir 10 blockbusters)
-    # y separamos estrictamente por userId las 250 sesiones de evaluación [:250] de las ~190 de entrenamiento LambdaMART [250:]!
+    # Sesiones leave-one-out sobre títulos internacionales. Las primeras 250 se usan para evaluar y el resto
+    # (usuarios distintos) para entrenar el re-ranker LambdaMART.
     merged = merged.sort_values(by=["userId", "timestamp"], ascending=[True, True])
     high_liked = merged[merged["rating"] >= 3.5]
 
@@ -287,7 +294,10 @@ def build_movielens_collaborative_filtering():
         t_list = list(dict.fromkeys(u_sub["tconst"].tolist()))
         if len(t_list) < 4:
             continue
-        disc_idxs = [idx for idx in range(3, len(t_list)) if int(votes_lookup.get(t_list[idx], 0)) < 350000]
+        disc_idxs = [
+            idx for idx in range(3, len(t_list))
+            if target_max_votes is None or int(votes_lookup.get(t_list[idx], 0)) < target_max_votes
+        ]
         if not disc_idxs:
             continue
         u_sess = []
@@ -515,7 +525,10 @@ def apply_verified_origins_fast():
 
 if __name__ == "__main__":
     import sys as _sys
-    if "--enrich-v13-only" in _sys.argv:
+    if "--cf-only" in _sys.argv:
+        # Solo MovieLens: regenera sesiones de evaluación y embeddings CF sin tocar IMDb ni master.parquet.
+        build_movielens_collaborative_filtering()
+    elif "--enrich-v13-only" in _sys.argv:
         enrich_canonical_nconsts_writers_and_original_titles()
     elif "--apply-verified-origins-and-cf" in _sys.argv:
         apply_verified_origins_fast()

@@ -1,32 +1,138 @@
 {
-  "protocol": "Zero-Leakage Real Human MovieLens Leave-One-Out (Temporal Split)",
+  "protocol": "MovieLens leave-one-out temporal con usuarios reales (pares objetivo excluidos del entrenamiento CF)",
   "n_sessions_evaluated": 250,
+  "n_distinct_users": 160,
+  "users_shared_with_lambdamart_training": 0,
   "k": 10,
   "pool_titles": 1776,
+  "niche_threshold_votes": 350000,
+  "pool_titles_niche": 1750,
+  "pool_titles_popular_350k_plus": 26,
+  "target_votes_median": 90457,
+  "target_votes_max": 322388,
+  "targets_selection_note": "Los objetivos ocultos del parquet de sesiones se seleccionaron con < 350k votos IMDb, por eso en 'catalogo_completo' la popularidad casi no puede acertar. 'pool_nicho_menos_350k' es la comparación justa.",
   "models": {
     "Baseline_Popularidad": {
+      "label": "Popularidad (lo más votado y mejor puntuado)",
+      "hits": 2,
       "recall_at_k": 0.8,
       "ndcg_at_k": 0.0024,
       "intra_list_diversity": 77.1,
       "catalog_coverage_pct": 0.84
     },
     "Baseline_Solo_Generos": {
+      "label": "Solo géneros",
+      "hits": 8,
       "recall_at_k": 3.2,
       "ndcg_at_k": 0.02,
       "intra_list_diversity": 10.4,
       "catalog_coverage_pct": 34.29
     },
     "Solo_Contenido_y_Grafo": {
+      "label": "Contenido (TF-IDF + LSA) + grafo de actores",
+      "hits": 17,
       "recall_at_k": 6.8,
       "ndcg_at_k": 0.0366,
-      "intra_list_diversity": 35.8,
-      "catalog_coverage_pct": 39.7
+      "intra_list_diversity": 35.9,
+      "catalog_coverage_pct": 39.75
     },
     "Hibrido_NLP_Grafo_v5": {
-      "recall_at_k": 12.8,
-      "ndcg_at_k": 0.0782,
-      "intra_list_diversity": 54.3,
-      "catalog_coverage_pct": 34.4
+      "label": "Híbrido: contenido + CF MovieLens + grafo + LambdaMART",
+      "hits": 34,
+      "recall_at_k": 13.6,
+      "ndcg_at_k": 0.0771,
+      "intra_list_diversity": 54.5,
+      "catalog_coverage_pct": 35.02
     }
+  },
+  "scenarios": {
+    "catalogo_completo": {
+      "Baseline_Popularidad": {
+        "label": "Popularidad (lo más votado y mejor puntuado)",
+        "hits": 2,
+        "recall_at_k": 0.8,
+        "ndcg_at_k": 0.0024,
+        "intra_list_diversity": 77.1,
+        "catalog_coverage_pct": 0.84
+      },
+      "Baseline_Solo_Generos": {
+        "label": "Solo géneros",
+        "hits": 8,
+        "recall_at_k": 3.2,
+        "ndcg_at_k": 0.02,
+        "intra_list_diversity": 10.4,
+        "catalog_coverage_pct": 34.29
+      },
+      "Solo_Contenido_y_Grafo": {
+        "label": "Contenido (TF-IDF + LSA) + grafo de actores",
+        "hits": 17,
+        "recall_at_k": 6.8,
+        "ndcg_at_k": 0.0366,
+        "intra_list_diversity": 35.9,
+        "catalog_coverage_pct": 39.75
+      },
+      "Hibrido_NLP_Grafo_v5": {
+        "label": "Híbrido: contenido + CF MovieLens + grafo + LambdaMART",
+        "hits": 34,
+        "recall_at_k": 13.6,
+        "ndcg_at_k": 0.0771,
+        "intra_list_diversity": 54.5,
+        "catalog_coverage_pct": 35.02
+      }
+    },
+    "pool_nicho_menos_350k": {
+      "Baseline_Popularidad": {
+        "label": "Popularidad (lo más votado y mejor puntuado)",
+        "hits": 16,
+        "recall_at_k": 6.4,
+        "ndcg_at_k": 0.0318,
+        "intra_list_diversity": 78.3,
+        "catalog_coverage_pct": 0.8
+      },
+      "Baseline_Solo_Generos": {
+        "label": "Solo géneros",
+        "hits": 8,
+        "recall_at_k": 3.2,
+        "ndcg_at_k": 0.02,
+        "intra_list_diversity": 10.2,
+        "catalog_coverage_pct": 34.57
+      },
+      "Solo_Contenido_y_Grafo": {
+        "label": "Contenido (TF-IDF + LSA) + grafo de actores",
+        "hits": 18,
+        "recall_at_k": 7.2,
+        "ndcg_at_k": 0.0403,
+        "intra_list_diversity": 34.8,
+        "catalog_coverage_pct": 40.4
+      },
+      "Hibrido_NLP_Grafo_v5": {
+        "label": "Híbrido: contenido + CF MovieLens + grafo + LambdaMART",
+        "hits": 36,
+        "recall_at_k": 14.4,
+        "ndcg_at_k": 0.08,
+        "intra_list_diversity": 54.7,
+        "catalog_coverage_pct": 34.97
+      }
+    }
+  },
+  "paired_bootstrap_hybrid_vs_popularity": {
+    "catalogo_completo": {
+      "diff_recall_pp": 12.8,
+      "ci95_low_pp": 8.4,
+      "ci95_high_pp": 17.2,
+      "share_bootstrap_diff_le_0_pct": 0.0
+    },
+    "pool_nicho_menos_350k": {
+      "diff_recall_pp": 8.0,
+      "ci95_low_pp": 2.8,
+      "ci95_high_pp": 13.2,
+      "share_bootstrap_diff_le_0_pct": 0.08
+    }
+  },
+  "paired_bootstrap_hybrid_vs_content_graph_niche": {
+    "diff_recall_pp": 7.2,
+    "ci95_low_pp": 3.6,
+    "ci95_high_pp": 11.2,
+    "share_bootstrap_diff_le_0_pct": 0.0
   }
 }

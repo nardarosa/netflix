@@ -1,26 +1,21 @@
 r"""
-Pipeline Integral de Machine Learning v13.0 — Zero-Leakage, Canonical nconst + Writers, IPSW, LCB & Isotonic
-=============================================================================================================
-Rol: Científico de Datos Senior — Arquitectura v13.0 con corrección completa de los 6 puntos de auditoría:
+Pipeline de Machine Learning para decisiones de inversión en producción internacional
+=====================================================================================
+Dos clasificadores supervisados sobre obras internacionales (sin EE. UU.) estrenadas entre 2015 y 2023:
 
-1. [Cero Fuga por Cobertura TMDB] Presupuestos hedónicos ex-ante 100% uniformes (sin mezclar decimales TMDB de
-   ~1.900 obras famosas con constantes en las otras 51.400) y NLP `PitchSemanticsSVD` 100% uniforme sobre
-   `primaryTitle + originalTitle + genres + titleType`.
-2. [Corrección de Sesgo de Supervivencia IPSW / Heckman] Modelo Etapa-0 sobre el universo completo `title_basics`
-   (`2015–2023`, incluyendo fracasos `<100` votos) ajustado solo contra `Train`, ponderando por probabilidad
-   inversa de selección estabilizada × capital en riesgo.
-3. [Targets Ajustados por Exposición de Cohorte + Sin `startYear` Crudo en X] Corrige la censura por derecha en
-   estrenos recientes (`2022–2023`) ajustando umbrales por ventana de exposición y elimina `startYear` crudo de X
-   para garantizar invariancia temporal al extrapolar a proyectos `2025+`.
-4. [IDs Canónicos `nconst` + Track-Record de Guionistas (`writers`) + Detección Ex-Ante de Franquicia/IP]
-   Indexa directores, guionistas y actores por `nm...` (cero colisión de homónimos) e incorpora experiencia y
-   tasa de éxito previa de guionistas (`93,4%` cobertura en `title.crew`) reduciendo drásticamente el cold-start.
-5. [Contracción Jerárquica Empirical Bayes + Lower Confidence Bound (`LCB`) sin Tope `98.5` en Motor 3]
-   Penaliza muestras pequeñas ($\sqrt{N_c + m_0}$) y reemplaza el truncamiento `min(98.5, ...)` por una curva
-   monótona suave Hill `(0–100)` sin empates artificiales.
-6. [Campeón Unificado `XGBoost`/`LightGBM` con `TreeSHAP` C++ Nativo + Stacking OOF + Calibración Isotónica]
-   El campeón exacto de `Validation`/`Test` es el mismo que corre en `TreeSHAP` y en `ml_greenlight_simulator.pkl`,
-   recalibrado con `IsotonicRegression` Out-of-Fold y `Stacking` logístico para la `Classifier Chain`.
+* Modelo 1 (Éxito): ¿la obra logra buena recepción (rating bayesiano y votos mínimos) o entra al Top 10 de Netflix?
+* Modelo 2 (Internacionalización): ¿la obra se distribuye en muchas regiones (`title.akas`) o en 5+ países del Top 10?
+
+Decisiones de diseño:
+1. Solo variables disponibles ANTES del estreno (presupuesto, género, duración, historial previo de director,
+   guionista y elenco). Las columnas post-estreno (`numVotes`, `averageRating`, regiones de `title.akas`, Top 10)
+   se usan únicamente para construir los targets y quedan excluidas de X.
+2. Ponderación por probabilidad de selección (IPSW): corrige que solo vemos obras con >= 100 votos en IMDb.
+3. Split estratificado 70/15/15 + validación cruzada 5-fold dentro de Train; Test se usa una sola vez.
+4. Baseline = Regresión Logística; campeón elegido por PR-AUC en Validation y calibrado con regresión isotónica
+   ajustada sobre predicciones out-of-fold de Train.
+5. La probabilidad conjunta (éxito e internacional) se aproxima como el producto de las dos probabilidades calibradas.
+6. Ranking de países con contracción Empirical Bayes (m0=18) y cota inferior de confianza del 90 %.
 """
 
 from __future__ import annotations
@@ -41,7 +36,6 @@ import pandas as pd
 import seaborn as sns
 import xgboost as xgb
 from lightgbm import LGBMClassifier
-from scipy.special import logit
 from sklearn.base import BaseEstimator, TransformerMixin
 from sklearn.calibration import calibration_curve
 from sklearn.compose import ColumnTransformer
@@ -227,7 +221,7 @@ def _build_pre2015_base_state(archive_records: list[tuple]) -> dict:
 
 class PreReleaseHistoricalEncoder(BaseEstimator, TransformerMixin):
     """
-    Extractor ex-ante v14.0 (100% Internacional sin EE. UU. + Presupuestos Empíricos Reales):
+    Construye las variables pre-estreno de cada obra (solo obras internacionales, sin EE. UU.):
     - Indexa directores, guionistas (`writers`) y elenco por ID canónico `nconst` (`< startYear`).
     - Integra directamente los presupuestos reales verificados (`real_budget_usd2024_m` de
       `empirical_movie_budgets.parquet`, deflactados a USD 2024 vía CPI-U) y ajusta un estimador
@@ -446,7 +440,7 @@ class PreReleaseHistoricalEncoder(BaseEstimator, TransformerMixin):
         inet_map = mkt.get("inet_map", {})
 
         n = len(X)
-        num_data = np.empty((n, 28), dtype=np.float64)
+        num_data = np.empty((n, 27), dtype=np.float64)
         cat_dom, cat_pg, cat_sg, cat_tt, text_pitch = [], [], [], [], []
 
         for i, row in enumerate(X.itertuples(index=False)):
@@ -508,12 +502,10 @@ class PreReleaseHistoricalEncoder(BaseEstimator, TransformerMixin):
             cast_cross_border_diversity = float(max(a_mdiv)) if a_mdiv else 1.0
             is_multimarket_bridge_cast = 1.0 if ("MULTI" in distinct_homes or len(distinct_homes) >= 2) else 0.0
 
-            # 4. Detección Ex-Ante de Franquicia / Secuela / IP Previa + Divergencia de Idioma en Título
+            # 4. Detección ex-ante de franquicia / secuela / IP previa
             p_title_s = str(row.primaryTitle or "")
-            o_title_s = str(getattr(row, "originalTitle", p_title_s) or p_title_s)
             stem_now = _title_franchise_stem(p_title_s)
             is_sequel_or_ip = 1.0 if (_SEQUEL_REGEX.search(p_title_s) or (stem_now and stem_now in fran_snap)) else 0.0
-            has_distinct_orig_title = 1.0 if (o_title_s.strip().lower() != p_title_s.strip().lower()) else 0.0
 
             # 5. Señales de Ecosistema (cuantizadas en bandas gruesas cuando `anonymize_country=True`)
             cst = cnt_snap.get(c_code)
@@ -591,7 +583,6 @@ class PreReleaseHistoricalEncoder(BaseEstimator, TransformerMixin):
                 is_multimarket_bridge_cast,
                 is_writer_director_auteur,
                 is_sequel_or_ip,
-                has_distinct_orig_title,
                 1.0 if c_code not in ("US", "GB") else 0.0,
                 1.0 if c_code in RESTRICTED_SVOD_MARKETS else 0.0,
             ]
@@ -599,7 +590,7 @@ class PreReleaseHistoricalEncoder(BaseEstimator, TransformerMixin):
             cat_pg.append(pg)
             cat_sg.append(str(row.secondary_genre) if pd.notna(row.secondary_genre) else "Missing")
             cat_tt.append(tt_str)
-            pitch_uniform = f"{p_title_s} {o_title_s if has_distinct_orig_title else ''} {g_raw.replace(',', ' ')} {tt_str}".strip()
+            pitch_uniform = f"{p_title_s} {g_raw.replace(',', ' ')} {tt_str}".strip()
             text_pitch.append(pitch_uniform)
 
         num_cols = [
@@ -613,7 +604,7 @@ class PreReleaseHistoricalEncoder(BaseEstimator, TransformerMixin):
             "country_prior_succ_rate", "country_prior_intl_rate",
             "country_genre_prior_succ_rate", "country_genre_prior_intl_rate",
             "cast_listed_count", "genre_count", "is_multimarket_bridge_cast",
-            "is_writer_director_auteur", "is_sequel_or_franchise_ip", "has_distinct_original_title",
+            "is_writer_director_auteur", "is_sequel_or_franchise_ip",
             "is_non_anglo", "is_restricted_svod",
         ]
         df_out = pd.DataFrame(num_data, columns=num_cols, index=X.index)
@@ -699,7 +690,7 @@ class HeavyTailLogWinsorizer(BaseEstimator, TransformerMixin):
 
 
 # ==============================================================================
-# CARGA DE CORPUS, IPSW (HECKMAN SELECTION) Y PIPELINE SIN `startYear` CRUDO
+# CARGA DE CORPUS, PONDERACIÓN POR PROBABILIDAD DE SELECCIÓN (IPSW) Y PIPELINE SIN `startYear` CRUDO
 # ==============================================================================
 
 def load_raw_modeling_corpus() -> tuple[pd.DataFrame, dict, dict]:
@@ -732,6 +723,7 @@ def load_raw_modeling_corpus() -> tuple[pd.DataFrame, dict, dict]:
         {emp_join_arch}
         WHERE m.startYear BETWEEN 1980 AND 2014
           AND m.domestic_region NOT IN ('US', 'UNKNOWN', 'XWW', 'XWG')
+        ORDER BY m.tconst
     """).df()
     base_pre2015 = _build_pre2015_base_state(list(df_arch.itertuples(index=False, name=None)))
 
@@ -752,7 +744,8 @@ def load_raw_modeling_corpus() -> tuple[pd.DataFrame, dict, dict]:
             COALESCE(a.nconsts_str, '') AS nconsts_str,
             COALESCE(a.director_nconsts_str, '') AS director_nconsts_str,
             COALESCE(a.writer_nconsts_str, '') AS writer_nconsts_str,
-            {emp_sel_anom}
+            {emp_sel_anom},
+            1 AS _src_priority
         FROM '{extra_anom_p.as_posix()}' a
         {emp_join_anom}
         WHERE a.domestic_region NOT IN ('US', 'UNKNOWN', 'XWW', 'XWG')
@@ -769,7 +762,8 @@ def load_raw_modeling_corpus() -> tuple[pd.DataFrame, dict, dict]:
             COALESCE(c.nconsts_str, '') AS nconsts_str,
             COALESCE(c.director_nconsts_str, '') AS director_nconsts_str,
             COALESCE(c.writer_nconsts_str, '') AS writer_nconsts_str,
-            {emp_sel_arch}
+            {emp_sel_arch},
+            0 AS _src_priority
         FROM '{master_p.as_posix()}' m
         JOIN '{basics_p.as_posix()}' b ON m.tconst = b.tconst
         LEFT JOIN '{cast_p.as_posix()}' c ON m.tconst = c.tconst
@@ -778,7 +772,14 @@ def load_raw_modeling_corpus() -> tuple[pd.DataFrame, dict, dict]:
           AND m.domestic_region NOT IN ('US', 'UNKNOWN', 'XWW', 'XWG')
         {union_extra_sql}
     """).df()
-    df_main = df_main.drop_duplicates(subset=["tconst"], keep="first").reset_index(drop=True)
+    # DuckDB devuelve filas en orden no determinístico (multi-hilo): ordenar antes de deduplicar y de hacer el split
+    # por posición garantiza que cada corrida use exactamente el mismo Train/Validation/Test.
+    df_main = (
+        df_main.sort_values(["tconst", "_src_priority"], kind="mergesort")
+        .drop_duplicates(subset=["tconst"], keep="first")
+        .drop(columns="_src_priority")
+        .reset_index(drop=True)
+    )
     assert int((df_main["domestic_region"] == "US").sum()) == 0, "No deben existir obras de EE. UU. en el corpus ML!"
 
     cost_map, bias_map = {}, {}
@@ -829,7 +830,7 @@ def fit_ipsw_survivorship_model_on_train(
     df_train_sub: pd.DataFrame, excluded_holdout_tconsts: set[str]
 ) -> tuple[Pipeline | None, float, dict]:
     """
-    Etapa-0 Heckman / Inverse Probability of Selection Weighting (IPSW):
+    Ponderación por probabilidad de selección (IPSW):
     Modela la probabilidad de que una obra filmada en `title_basics` (2015–2023) supere el umbral
     de visibilidad (`numVotes >= 100`), excluyendo estrictamente las filas de Validation y Test.
     """
@@ -853,6 +854,7 @@ def fit_ipsw_survivorship_model_on_train(
           AND b.titleType IN ('movie', 'tvSeries', 'tvMiniSeries')
           AND COALESCE(b.isAdult, 0) = 0
           {akas_filter}
+        ORDER BY b.tconst
     """).df()
     con.close()
 
@@ -953,7 +955,7 @@ def build_column_transformer(
                 "cast_prior_succ_rate", "cast_prior_intl_rate",
                 "country_genre_prior_succ_rate", "country_genre_prior_intl_rate",
                 "cast_listed_count", "genre_count", "is_multimarket_bridge_cast",
-                "is_writer_director_auteur", "is_sequel_or_franchise_ip", "has_distinct_original_title",
+                "is_writer_director_auteur", "is_sequel_or_franchise_ip",
             ]
             + [f"g_{g.lower().replace('-', '_')}" for g in TOP_GENRES_FLAGS]
         )
@@ -973,7 +975,7 @@ def build_column_transformer(
                 "country_prior_succ_rate", "country_prior_intl_rate",
                 "country_genre_prior_succ_rate", "country_genre_prior_intl_rate",
                 "cast_listed_count", "genre_count", "is_multimarket_bridge_cast",
-                "is_writer_director_auteur", "is_sequel_or_franchise_ip", "has_distinct_original_title",
+                "is_writer_director_auteur", "is_sequel_or_franchise_ip",
                 "is_non_anglo", "is_restricted_svod",
             ]
             + [f"g_{g.lower().replace('-', '_')}" for g in TOP_GENRES_FLAGS]
@@ -1133,7 +1135,7 @@ def analyze_outliers_on_train_only(X_train_with_targets: pd.DataFrame, base_pre2
     axes[1, 1].set_title("B2. Créditos del Guionista TRATADOS (Winsor p99.5 + log1p)", fontsize=10.5, fontweight="bold")
     axes[1, 1].set_xlabel("log1p(Créditos Previos Winsorizados)")
 
-    plt.suptitle("Etapa 2 (v13.0): Tratamiento de Outliers y Rescate de Cold-Start con Guionistas Canónicos (Train 70%)", fontsize=12.5, fontweight="bold", y=1.01)
+    plt.suptitle("Etapa 2: Tratamiento de outliers y uso del historial de guionistas (Train 70%)", fontsize=12.5, fontweight="bold", y=1.01)
     plt.tight_layout()
     fig.savefig(FIGURES_DIR / "4_analisis_y_tratamiento_outliers_train.png", bbox_inches="tight")
     plt.close(fig)
@@ -1265,7 +1267,6 @@ def _clean_feature_label(raw_name: str) -> str:
         "is_multimarket_bridge_cast": "Co-Producción / Elenco Puente",
         "is_writer_director_auteur": "Autor Integral (Guionista-Director)",
         "is_sequel_or_franchise_ip": "Franquicia / Secuela / IP Previa",
-        "has_distinct_original_title": "Título Original en Idioma Nativo",
         "titleType_tvSeries": "Formato Serie TV",
         "titleType_tvMiniSeries": "Formato Miniserie",
         "titleType_movie": "Formato Película",
@@ -1295,9 +1296,8 @@ def run_stratified_5fold_cv_on_train(
 ) -> tuple[dict, dict[str, np.ndarray]]:
     """
     Stratified 5-Fold CV sobre `Train (70%)` sin fuga por fold.
-    Devuelve además las probabilidades Out-of-Fold (`oof_probs`) de todos los candidatos
-    para ajustar `IsotonicRegression` post-hoc y el meta-modelo `Stacking` de la `Classifier Chain`
-    100% dentro de `Train`!
+    Devuelve además las probabilidades out-of-fold (`oof_probs`) de todos los candidatos,
+    que se usan para ajustar la calibración isotónica sin tocar Validation ni Test.
     """
     print("\n[K-Fold CV] Ejecutando Stratified 5-Fold Cross-Validation sin fuga sobre Train (70%, K=5)...")
     skf = StratifiedKFold(n_splits=5, shuffle=True, random_state=42)
@@ -1313,7 +1313,6 @@ def run_stratified_5fold_cv_on_train(
         for tk in ("model_1_success", "model_2_internationalization")
         for mn in model_names
     }
-    oof_probs["chain_m1_given_p2"] = np.zeros(len(X_train_raw), dtype=np.float64)
 
     for fold_idx, (tr_i, va_i) in enumerate(skf.split(X_train_raw, joint_y), start=1):
         X_ftr = X_train_raw.iloc[tr_i].copy()
@@ -1348,22 +1347,6 @@ def run_stratified_5fold_cv_on_train(
                 fold_metrics[task_key][m_name].append(_evaluate_predictions(y_fva, probs, thr))
 
         print(f"  -> Fold {fold_idx}/5 completado.")
-
-    # Generar también predicciones OOF del clasificador encadenado P(Y1=1 | X, P2_oof) para el Stacking Meta-Learner
-    p2_oof_best = oof_probs["model_2_internationalization__5. LightGBM (IPSW + Cost-Sensitive Leaf-Wise)"]
-    for fold_idx, (tr_i, va_i) in enumerate(skf.split(X_train_raw, joint_y), start=1):
-        X_ftr = X_train_raw.iloc[tr_i].copy()
-        X_fva = X_train_raw.iloc[va_i].drop(columns=["train_only_y_succ", "train_only_y_intl"]).copy()
-        enc_f = PreReleaseHistoricalEncoder(base_pre2015=base_pre2015, market_lookup=market_lookup, anonymize_country=True)
-        ct_t = build_column_transformer(treat_outliers=True, scale_for_linear=False, anonymize_country=True, include_pitch_svd=True)
-        Xf_tr = np.column_stack([ct_t.fit_transform(enc_f.fit_transform(X_ftr)), p2_oof_best[tr_i]])
-        Xf_va = np.column_stack([ct_t.transform(enc_f.transform(X_fva)), p2_oof_best[va_i]])
-        c_ch = XGBClassifier(
-            n_estimators=165, learning_rate=0.045, max_depth=5, subsample=0.85, colsample_bytree=0.85,
-            reg_lambda=2.2, min_child_weight=25, eval_metric="logloss", n_jobs=-1, random_state=100 + fold_idx
-        )
-        c_ch.fit(Xf_tr, y1_train[tr_i], sample_weight=w_train[tr_i])
-        oof_probs["chain_m1_given_p2"][va_i] = c_ch.predict_proba(Xf_va)[:, 1]
 
     kfold_summary = {"n_splits": 5, "model_1_success": {}, "model_2_internationalization": {}}
     for task_key in ("model_1_success", "model_2_internationalization"):
@@ -1532,7 +1515,7 @@ def compute_recommender_pr_auc_summary() -> dict:
 
     fig, ax = plt.subplots(figsize=(9.8, 5.6), dpi=300)
     styles = {
-        "Hibrido_NLP_Grafo_v5": ("#E50914", "4. Híbrido v13 (CF 100% + LambdaMART + Recency Decay + Grafo)", "-"),
+        "Hibrido_NLP_Grafo_v5": ("#E50914", "4. Híbrido (contenido + CF + grafo + LambdaMART)", "-"),
         "Solo_Contenido_y_Grafo": ("#2a9d8f", "3. Contenido + Grafo de Actores 2-Hop", "--"),
         "Baseline_Popularidad": ("#ff9f1c", "2. Baseline Popularidad Global", "-."),
         "Baseline_Solo_Generos": ("#6c757d", "1. Baseline Solo Géneros", ":"),
@@ -1560,7 +1543,7 @@ def compute_recommender_pr_auc_summary() -> dict:
         }
         ax.plot(rec_c, prec_c, color=col, linestyle=ls, linewidth=2.3, marker="o", markersize=4, label=f"{lbl} | MAP={map_pr_auc:.4f}")
 
-    ax.set_title("Curva Precision-Recall (@ K=1..100) del Recomendador v13.0 (400 Usuarios MovieLens)", fontsize=12, fontweight="bold")
+    ax.set_title(f"Curva Precision-Recall (K=1..100) del recomendador ({len(valid_sessions)} sesiones MovieLens)", fontsize=12, fontweight="bold")
     ax.set_xlabel("Recall@K (% de Favoritos Ocultos Recuperados)")
     ax.set_ylabel("Precision@K (% de Aciertos en el Top-K)")
     ax.legend(loc="upper right", frameon=True, fontsize=8.8)
@@ -1570,34 +1553,20 @@ def compute_recommender_pr_auc_summary() -> dict:
     return out
 
 
-def _stacking_joint_features(p1: np.ndarray, p2: np.ndarray, p1_chain: np.ndarray) -> np.ndarray:
-    eps = 1e-5
-    p1c = np.clip(p1, eps, 1.0 - eps)
-    p2c = np.clip(p2, eps, 1.0 - eps)
-    p1ch = np.clip(p1_chain, eps, 1.0 - eps)
-    return np.column_stack([
-        logit(p1c),
-        logit(p2c),
-        logit(p1ch),
-        p1c * p2c,
-        p1ch * p2c,
-    ])
-
-
 # ==============================================================================
-# ORQUESTACIÓN PRINCIPAL DEL PIPELINE v13.0
+# ORQUESTACIÓN PRINCIPAL DEL PIPELINE
 # ==============================================================================
 
 def run_investment_ml_pipeline() -> dict:
     t0 = time.time()
     print("=" * 88)
-    print("PIPELINE ML SENIOR v14.0: 100% INTERNACIONAL (SIN EE. UU.) + PRESUPUESTOS REALES (27.9k)")
+    print("PIPELINE ML: OBRAS INTERNACIONALES (SIN EE. UU.) + PRESUPUESTOS REALES")
     print("=" * 88)
 
     df_raw, base_pre2015, market_lookup = load_raw_modeling_corpus()
 
     raw_feature_cols = [
-        "tconst", "primaryTitle", "originalTitle", "titleType", "startYear", "runtimeMinutes",
+        "tconst", "primaryTitle", "titleType", "startYear", "runtimeMinutes",
         "genres", "primary_genre", "secondary_genre", "domestic_region",
         "actors_str", "directors_str", "nconsts_str", "director_nconsts_str", "writer_nconsts_str",
         "real_budget_usd2024_m",
@@ -1683,10 +1652,10 @@ def run_investment_ml_pipeline() -> dict:
         X_train, y1_train, y2_train, w_train, base_pre2015, market_lookup
     )
 
-    # Ajustar calibradores isotónicos post-hoc 100% sobre predicciones Out-of-Fold de Train (cero fuga de Val/Test!)
+    # Calibradores isotónicos ajustados solo con predicciones out-of-fold de Train (Validation y Test no se tocan)
     oof_calibrators: dict[str, IsotonicRegression] = {}
     for key_oof, arr_oof in oof_probs.items():
-        if key_oof.startswith("model_1_success__") or key_oof == "chain_m1_given_p2":
+        if key_oof.startswith("model_1_success__"):
             iso = IsotonicRegression(y_min=1e-4, y_max=1.0 - 1e-4, out_of_bounds="clip")
             iso.fit(arr_oof, y1_train)
             oof_calibrators[key_oof] = iso
@@ -1748,60 +1717,37 @@ def run_investment_ml_pipeline() -> dict:
             )
 
     # ==========================================================================
-    # CAMPEONES UNIFICADOS + STACKING META-LEARNER PARA CLASSIFIER CHAIN (OOF)
+    # CAMPEONES + PROBABILIDAD CONJUNTA
+    # Regla de selección: mayor PR-AUC medio en la validación cruzada 5-fold sobre Train (25k filas, 5 estimaciones),
+    # que es más estable que un único split de Validation (5,4k filas). Validation se usa para fijar el umbral y
+    # verificar calibración (Brier / log-loss). Test no participa en la elección.
     # ==========================================================================
-    champ2_name = max(val_results["model_2_internationalization"].items(), key=lambda kv: (kv[1]["pr_auc"], -kv[1]["log_loss"]))[0]
-    champ1_name = max(val_results["model_1_success"].items(), key=lambda kv: (kv[1]["pr_auc"], -kv[1]["log_loss"]))[0]
+    def _pick_champion(task_key: str) -> str:
+        return max(
+            kfold_cv_results[task_key].items(),
+            key=lambda kv: (kv[1]["pr_auc_mean"], -val_results[task_key][kv[0]]["brier_score"]),
+        )[0]
+
+    champ1_name = _pick_champion("model_1_success")
+    champ2_name = _pick_champion("model_2_internationalization")
 
     is_lin_1, uses_sw_1, clf_champ1 = fitted_models["model_1_success"][champ1_name]
     is_lin_2, uses_sw_2, clf_champ2 = fitted_models["model_2_internationalization"][champ2_name]
     iso_champ1 = oof_calibrators.get(f"model_1_success__{champ1_name}") if uses_sw_1 else None
     iso_champ2 = oof_calibrators.get(f"model_2_internationalization__{champ2_name}") if uses_sw_2 else None
-    iso_chain = oof_calibrators["chain_m1_given_p2"]
     thr1_val = optimal_thresholds["model_1_success"][champ1_name]
     thr2_val = optimal_thresholds["model_2_internationalization"][champ2_name]
 
-    p1_oof_c = iso_champ1.transform(oof_probs[f"model_1_success__{champ1_name}"]) if iso_champ1 else oof_probs[f"model_1_success__{champ1_name}"]
-    p2_oof_c = iso_champ2.transform(oof_probs[f"model_2_internationalization__{champ2_name}"]) if iso_champ2 else oof_probs[f"model_2_internationalization__{champ2_name}"]
-    p1_chain_oof_c = iso_chain.transform(oof_probs["chain_m1_given_p2"])
-
-    # Entrenar clasificador encadenado sobre Train completo usando la misma familia del campeón M1 (`XGBoost` o `LightGBM`)
-    X_tr_chain = np.column_stack([X_tr_tree, oof_probs[f"model_2_internationalization__{champ2_name}"]])
-    if isinstance(clf_champ1, XGBClassifier):
-        clf_chain_m1 = XGBClassifier(
-            n_estimators=260, learning_rate=0.045, max_depth=5, subsample=0.85, colsample_bytree=0.85,
-            reg_lambda=2.2, min_child_weight=25, eval_metric="logloss", n_jobs=-1, random_state=42
-        )
-    else:
-        clf_chain_m1 = LGBMClassifier(
-            n_estimators=260, learning_rate=0.045, num_leaves=31, min_child_samples=35,
-            subsample=0.85, colsample_bytree=0.85, reg_lambda=2.2, n_jobs=-1, verbose=-1, random_state=42
-        )
-    clf_chain_m1.fit(X_tr_chain, y1_train, sample_weight=w_train)
-
-    # Meta-Learner Logístico de Stacking ajustado 100% en predicciones OOF de Train (reemplaza pesos fijos 0.65/0.35)
-    y_joint_train = ((y1_train == 1) & (y2_train == 1)).astype(np.int32)
-    S_oof_train = _stacking_joint_features(p1_oof_c, p2_oof_c, p1_chain_oof_c)
-    stack_joint_meta = LogisticRegression(C=0.5, max_iter=300, random_state=42)
-    stack_joint_meta.fit(S_oof_train, y_joint_train)
-
+    # Probabilidad conjunta P(éxito e internacional) ~ P1 x P2 (producto de probabilidades calibradas).
     y_joint_val = ((y1_val == 1) & (y2_val == 1)).astype(np.int32)
-    raw_p2_val = clf_champ2.predict_proba(X_va_lin if is_lin_2 else X_va_tree)[:, 1]
-    p2_val_pred = iso_champ2.transform(raw_p2_val) if iso_champ2 else raw_p2_val
-    p1_val_indep = val_curves["model_1_success"][champ1_name]
-    p1_val_chain = iso_chain.transform(clf_chain_m1.predict_proba(np.column_stack([X_va_tree, raw_p2_val]))[:, 1])
-
-    joint_val_indep = p1_val_indep * p2_val_pred
-    joint_val_chain = stack_joint_meta.predict_proba(_stacking_joint_features(p1_val_indep, p2_val_pred, p1_val_chain))[:, 1]
-
-    classifier_chain_ablation = {
-        "independent_product_val_joint_pr_auc": round(float(average_precision_score(y_joint_val, joint_val_indep)), 4),
-        "independent_product_val_brier": round(float(brier_score_loss(y_joint_val, joint_val_indep)), 5),
-        "classifier_chain_val_joint_pr_auc": round(float(average_precision_score(y_joint_val, joint_val_chain)), 4),
-        "classifier_chain_val_brier": round(float(brier_score_loss(y_joint_val, joint_val_chain)), 5),
-        "meta_learner": "Stacking LogisticRegression + OOF Isotonic Calibration",
+    joint_val = val_curves["model_1_success"][champ1_name] * val_curves["model_2_internationalization"][champ2_name]
+    joint_probability_summary = {
+        "method": "Producto de probabilidades calibradas P(Éxito) x P(Internacional)",
+        "validation_joint_prevalence_pct": round(float(y_joint_val.mean()) * 100.0, 2),
+        "validation_joint_pr_auc": round(float(average_precision_score(y_joint_val, joint_val)), 4),
+        "validation_joint_brier": round(float(brier_score_loss(y_joint_val, joint_val)), 5),
     }
-    print("  -> Classifier Chain Stacking Validation:", json.dumps(classifier_chain_ablation))
+    print("  -> Probabilidad conjunta (Validation):", json.dumps(joint_probability_summary))
 
     # ==========================================================================
     # GRÁFICOS 5 Y 6 (BARRAS Y CURVAS PR-AUC / ROC EN VALIDATION)
@@ -1810,8 +1756,8 @@ def run_investment_ml_pipeline() -> dict:
     metric_keys = ["roc_auc", "pr_auc", "f1_score", "precision", "recall"]
     metric_labels = ["ROC-AUC", "PR-AUC", "F1-Score", "Precision", "Recall"]
     for ax_b, task_key, title_b in [
-        (ax_b1, "model_1_success", "A. Comparación en Validation + 5-Fold — Modelo 1 (Éxito v13)"),
-        (ax_b2, "model_2_internationalization", "B. Comparación en Validation + 5-Fold — Modelo 2 (Internacionalización v13)"),
+        (ax_b1, "model_1_success", "A. Comparación en Validation — Modelo 1 (Éxito)"),
+        (ax_b2, "model_2_internationalization", "B. Comparación en Validation — Modelo 2 (Internacionalización)"),
     ]:
         rows_plot = []
         for m_name, m_dict in val_results[task_key].items():
@@ -1839,8 +1785,8 @@ def run_investment_ml_pipeline() -> dict:
         "5. LightGBM (IPSW + Cost-Sensitive Leaf-Wise)": ("#E50914", "-"),
     }
     for row_i, (task_key, y_va, t_title) in enumerate([
-        ("model_1_success", y1_val, "Modelo 1: Predicción de Éxito (v13 Country-Blind + Writers)"),
-        ("model_2_internationalization", y2_val, "Modelo 2: Internacionalización (v13 Country-Blind + Writers)"),
+        ("model_1_success", y1_val, "Modelo 1: Éxito"),
+        ("model_2_internationalization", y2_val, "Modelo 2: Internacionalización"),
     ]):
         ax_roc, ax_pr = axes_c[row_i, 0], axes_c[row_i, 1]
         base_prev = float(np.mean(y_va))
@@ -1874,14 +1820,52 @@ def run_investment_ml_pipeline() -> dict:
     test_probs_m1 = iso_champ1.transform(raw_test_p1) if iso_champ1 else raw_test_p1
     test_probs_m2 = iso_champ2.transform(raw_test_p2) if iso_champ2 else raw_test_p2
 
-    X_te_chain = np.column_stack([X_te_tree, raw_test_p2])
-    test_probs_m1_chained = iso_chain.transform(clf_chain_m1.predict_proba(X_te_chain)[:, 1])
-    test_joint_chained = stack_joint_meta.predict_proba(
-        _stacking_joint_features(test_probs_m1, test_probs_m2, test_probs_m1_chained)
-    )[:, 1]
+    test_joint = test_probs_m1 * test_probs_m2
+    y_joint_test = ((y1_test == 1) & (y2_test == 1)).astype(np.int32)
+    joint_probability_summary["test_joint_prevalence_pct"] = round(float(y_joint_test.mean()) * 100.0, 2)
+    joint_probability_summary["test_joint_pr_auc"] = round(float(average_precision_score(y_joint_test, test_joint)), 4)
+    joint_probability_summary["test_joint_brier"] = round(float(brier_score_loss(y_joint_test, test_joint)), 5)
 
     test_metrics_m1 = _evaluate_predictions(y1_test, test_probs_m1, thr1_val, sample_weights=w_test)
     test_metrics_m2 = _evaluate_predictions(y2_test, test_probs_m2, thr2_val, sample_weights=w_test)
+
+    # Baseline (Regresión Logística) evaluado también una única vez en Test, para comparar contra el campeón
+    lr_name = "1. Logistic Regression (L2)"
+    baseline_vs_champion = {}
+    for task_key, y_te, champ_name, champ_test in [
+        ("model_1_success", y1_test, champ1_name, test_metrics_m1),
+        ("model_2_internationalization", y2_test, champ2_name, test_metrics_m2),
+    ]:
+        lr_clf = fitted_models[task_key][lr_name][2]
+        lr_test_probs = lr_clf.predict_proba(X_te_lin)[:, 1]
+        lr_test = _evaluate_predictions(y_te, lr_test_probs, optimal_thresholds[task_key][lr_name])
+        keys_cmp = ("pr_auc", "roc_auc", "brier_score", "log_loss", "f1_score")
+        baseline_vs_champion[task_key] = {
+            "baseline": lr_name,
+            "champion": champ_name,
+            "selection_rule": "Mayor PR-AUC medio en CV 5-fold sobre Train (desempate: menor Brier en Validation)",
+            "cv5_pr_auc_mean_std": {
+                "baseline": [kfold_cv_results[task_key][lr_name]["pr_auc_mean"], kfold_cv_results[task_key][lr_name]["pr_auc_std"]],
+                "champion": [kfold_cv_results[task_key][champ_name]["pr_auc_mean"], kfold_cv_results[task_key][champ_name]["pr_auc_std"]],
+            },
+            "prevalence_test_pct": round(float(np.mean(y_te)) * 100.0, 2),
+            "validation": {
+                "baseline": {k: val_results[task_key][lr_name][k] for k in keys_cmp},
+                "champion": {k: val_results[task_key][champ_name][k] for k in keys_cmp},
+            },
+            "test": {
+                "baseline": {k: lr_test[k] for k in keys_cmp},
+                "champion": {k: champ_test[k] for k in keys_cmp},
+            },
+        }
+    baseline_vs_champion["why_champion"] = (
+        "El campeón se elige por el mayor PR-AUC medio en la validación cruzada 5-fold. Un modelo de boosting de "
+        "árboles captura interacciones no lineales (p. ej. presupuesto x género x historial del director) que la "
+        "Regresión Logística solo ve si se las construye a mano, y con calibración isotónica out-of-fold sus "
+        "probabilidades tienen menor Brier/log-loss; eso importa porque el simulador y el ranking de países usan "
+        "la probabilidad, no solo el orden. La Regresión Logística queda como baseline: la diferencia en PR-AUC "
+        "es chica, por eso se reportan ambos en Validation y en Test."
+    )
 
     cm_m1 = confusion_matrix(y1_test, (test_probs_m1 >= thr1_val).astype(int))
     cm_m2 = confusion_matrix(y2_test, (test_probs_m2 >= thr2_val).astype(int))
@@ -1923,12 +1907,12 @@ def run_investment_ml_pipeline() -> dict:
     plt.close(fig_test)
 
     # ==========================================================================
-    # MOTOR 3 (v13.0): CONTRACCIÓN EMPIRICAL BAYES + LCB POR MUESTRA + CURVA HILL SIN TOPE 98.5
+    # RANKING DE PAÍSES: CONTRACCIÓN EMPIRICAL BAYES + COTA INFERIOR DE CONFIANZA (LCB) + ESCALA 0-100
     # ==========================================================================
     df_eval_countries = df_test_full.copy()
     df_eval_countries["pred_p_success"] = test_probs_m1
     df_eval_countries["pred_p_intl"] = test_probs_m2
-    df_eval_countries["pred_joint_intl_hit"] = test_joint_chained
+    df_eval_countries["pred_joint_intl_hit"] = test_joint
     df_eval_countries["actual_joint_intl_hit"] = ((df_eval_countries["y_success"] == 1) & (df_eval_countries["y_intl"] == 1)).astype(np.int32)
 
     # Prior Empirical Bayes no dominado por mega-volumen de un solo país (mediana inter-país en mercados >= 25 obras, excl. US)
@@ -1941,8 +1925,8 @@ def run_investment_ml_pipeline() -> dict:
         eligible_c_means.append(float(np.mean(jp_p)))
         eligible_c_top30.append(float(np.mean(jp_p[:tk_p])))
 
-    global_prior_mean = float(np.median(eligible_c_means)) if eligible_c_means else float(np.mean(test_joint_chained))
-    global_prior_top30 = float(np.median(eligible_c_top30)) if eligible_c_top30 else float(np.mean(test_joint_chained))
+    global_prior_mean = float(np.median(eligible_c_means)) if eligible_c_means else float(np.mean(test_joint))
+    global_prior_top30 = float(np.median(eligible_c_top30)) if eligible_c_top30 else float(np.mean(test_joint))
     m0_eb = 18.0  # Contracción Empirical Bayes equilibrada (evita arrastrar muestras medianas hacia el mega-volumen de India)
 
     cost_map, bias_map, inet_map = market_lookup["cost_map"], market_lookup["bias_map"], market_lookup["inet_map"]
@@ -2009,7 +1993,7 @@ def run_investment_ml_pipeline() -> dict:
     top12_open = df_open_countries.head(12).iloc[::-1]
     fig_real, (ax_r1, ax_r2) = plt.subplots(1, 2, figsize=(15.2, 6.4), dpi=300)
     y_pos = np.arange(len(top12_open))
-    ax_r1.barh(y_pos + 0.18, top12_open["pred_top30_slate_conjunto_pct"], height=0.36, color="#E50914", edgecolor="black", label="Predicción Empirical Bayes + Chain (Top 30%)")
+    ax_r1.barh(y_pos + 0.18, top12_open["pred_top30_slate_conjunto_pct"], height=0.36, color="#E50914", edgecolor="black", label="Predicción con contracción Empirical Bayes (Top 30%)")
     ax_r1.barh(y_pos - 0.18, top12_open["real_test_top30_seleccionado_exito_intl_pct"], height=0.36, color="#2a9d8f", edgecolor="black", label="Realidad en Test Reservado (15%)")
     ax_r1.set_yticks(y_pos)
     ax_r1.set_yticklabels(top12_open["pais"], fontsize=9.5, fontweight="bold")
@@ -2118,12 +2102,12 @@ def run_investment_ml_pipeline() -> dict:
             interactive_curves["validation_roc"][task_key][m_name] = _downsample_xy(fpr_v, tpr_v, 65)
             interactive_curves["validation_pr"][task_key][m_name] = _downsample_xy(rec_v, prec_v, 65)
 
-    # Serializar EXACTAMENTE los campeones ganadores (`clf_champ1`, `clf_champ2`), sus calibradores isotónicos y el Stacking Meta-Learner!
+    # Serializar los campeones (`clf_champ1`, `clf_champ2`) y sus calibradores isotónicos para el simulador de la app
     emp_genre_medians = prep_tree.named_steps["ex_ante_features"].emp_genre_med_m_
     genre_prior_sr = prep_tree.named_steps["ex_ante_features"].genre_prior_sr_
     genre_prior_ir = prep_tree.named_steps["ex_ante_features"].genre_prior_ir_
     sim_bundle = {
-        "version": "v14",
+        "version": "v15",
         "champ1_name": champ1_name,
         "champ2_name": champ2_name,
         "col_prep_tree": prep_tree.named_steps["column_prep"],
@@ -2136,9 +2120,6 @@ def run_investment_ml_pipeline() -> dict:
         "shap_tree_1": shap_tree_1,
         "iso_m1": iso_champ1,
         "iso_m2": iso_champ2,
-        "iso_chain": iso_chain,
-        "clf_chain_m1": clf_chain_m1,
-        "stack_joint_meta": stack_joint_meta,
         "cost_map": cost_map,
         "bias_map": bias_map,
         "emp_genre_medians": emp_genre_medians,
@@ -2151,7 +2132,7 @@ def run_investment_ml_pipeline() -> dict:
     real_bud_train_n = int(df_train_full["real_budget_usd2024_m"].notna().sum())
 
     summary_payload = {
-        "methodology_version": "v14.0 — 100% International (No US) + Empirical Production Budgets (27.9k TMDB-IMDb/Wikidata/API) + Canonical nconst/Writers + IPSW + EB-LCB",
+        "methodology_version": "v15 — Obras internacionales (sin EE. UU.), presupuestos reales, features pre-estreno, IPSW, baseline LR vs. campeón boosting, producto de probabilidades calibradas",
         "us_excluded_strictly": True,
         "empirical_budgets_dataset": {
             "parquet_file": "output/parquet/empirical_movie_budgets.parquet",
@@ -2184,7 +2165,8 @@ def run_investment_ml_pipeline() -> dict:
         },
         "stratified_5fold_cv_on_train": kfold_cv_results,
         "walk_forward_temporal_validation": walk_forward_results,
-        "classifier_chain_joint_ablation": classifier_chain_ablation,
+        "joint_probability": joint_probability_summary,
+        "baseline_vs_champion": baseline_vs_champion,
         "stage2_outliers_train_diagnostics": outlier_diagnostics,
         "stage2_outlier_treatment_validation_ablation": outlier_impact_val,
         "country_anonymization_ablation": country_anonymization_ablation,
@@ -2212,7 +2194,7 @@ def run_investment_ml_pipeline() -> dict:
             },
         },
         "country_investment_engine_test_contrast": {
-            "aggregation_method": "Empirical Bayes Hierarchical Shrinkage (m0=45) + 90% Lower Confidence Bound (LCB) + Smooth Hill (0-100, No 98.5 Cap)",
+            "aggregation_method": "Contracción Empirical Bayes (m0=18) + cota inferior de confianza 90% + escala 0-100",
             "spearman_predicted_vs_real_in_test": spearman_pred_vs_real,
             "spearman_top30_slate_vs_real_in_test": spearman_top30_vs_real,
             "top_15_recommended_countries": df_open_countries.head(15).to_dict(orient="records"),
@@ -2235,7 +2217,7 @@ def run_investment_ml_pipeline() -> dict:
     from src.swd_ml_figures import render_all_swd_ml_figures
     render_all_swd_ml_figures(summary_payload)
     print(
-        f"\n[✓] Pipeline ML v14.0 completado en {time.time() - t0:.2f}s | "
+        f"\n[✓] Pipeline ML completado en {time.time() - t0:.2f}s | "
         f"Top #1 País: {df_open_countries.iloc[0]['pais']} ({df_open_countries.iloc[0]['ml_investment_recommendation_score']}) | "
         f"Spearman País vs. Realidad Test: ρ = {spearman_pred_vs_real} (Top30 ρ = {spearman_top30_vs_real})"
     )
@@ -2258,17 +2240,16 @@ class _SafeModelUnpickler(pickle.Unpickler):
 
 def predict_project_live(params: dict) -> dict:
     """
-    Predice en tiempo real un proyecto hipotético ex-ante usando exactamente los campeones v13.0
-    seleccionados en Validation/Test, sus calibradores isotónicos OOF, el meta-modelo Stacking de la
-    Classifier Chain y TreeSHAP C++ nativo (`XGBoost` o `LightGBM`).
+    Predice un proyecto hipotético con los mismos campeones elegidos en Validation, sus calibradores
+    isotónicos y TreeSHAP para explicar qué factores empujan la predicción.
     """
     global _CHAMPIONS_MEM_CACHE
     sim_pkl = DATA_DIR / "ml_greenlight_simulator.pkl"
-    if (_CHAMPIONS_MEM_CACHE is None or _CHAMPIONS_MEM_CACHE.get("version") != "v14") and sim_pkl.exists():
+    if (_CHAMPIONS_MEM_CACHE is None or _CHAMPIONS_MEM_CACHE.get("version") != "v15") and sim_pkl.exists():
         _CHAMPIONS_MEM_CACHE = _SafeModelUnpickler(io.BytesIO(sim_pkl.read_bytes())).load()
 
-    if _CHAMPIONS_MEM_CACHE is None or _CHAMPIONS_MEM_CACHE.get("version") != "v14":
-        return {"error": "Modelos ML v14 en proceso de carga."}
+    if _CHAMPIONS_MEM_CACHE is None or _CHAMPIONS_MEM_CACHE.get("version") != "v15":
+        return {"error": "Modelos ML en proceso de carga."}
 
     cost_map = _CHAMPIONS_MEM_CACHE.get("cost_map", {})
     bias_map = _CHAMPIONS_MEM_CACHE.get("bias_map", {})
@@ -2345,7 +2326,6 @@ def predict_project_live(params: dict) -> dict:
         "is_multimarket_bridge_cast": 1.0 if is_coprod_bridge else 0.0,
         "is_writer_director_auteur": 1.0 if (dir_exp == "auteur_hitmaker" or wri_exp == "auteur_hitmaker") else 0.0,
         "is_sequel_or_franchise_ip": 1.0 if is_ip_franchise else 0.0,
-        "has_distinct_original_title": 1.0,
         "is_non_anglo": 1.0,
         "is_restricted_svod": 0.0,
         "domestic_region": "ANON",
@@ -2361,29 +2341,18 @@ def predict_project_live(params: dict) -> dict:
 
     clf_m1 = _CHAMPIONS_MEM_CACHE["clf_m1"]
     clf_m2 = _CHAMPIONS_MEM_CACHE["clf_m2"]
-    clf_chain = _CHAMPIONS_MEM_CACHE["clf_chain_m1"]
     iso_m1 = _CHAMPIONS_MEM_CACHE.get("iso_m1")
     iso_m2 = _CHAMPIONS_MEM_CACHE.get("iso_m2")
-    iso_chain = _CHAMPIONS_MEM_CACHE["iso_chain"]
-    stack_meta = _CHAMPIONS_MEM_CACHE["stack_joint_meta"]
 
     raw_p2 = clf_m2.predict_proba(X_lin if _CHAMPIONS_MEM_CACHE["is_lin_2"] else X_tree)[:, 1]
     raw_p1 = clf_m1.predict_proba(X_lin if _CHAMPIONS_MEM_CACHE["is_lin_1"] else X_tree)[:, 1]
     p_intl_arr = iso_m2.transform(raw_p2) if iso_m2 else raw_p2
-    p_succ_indep_arr = iso_m1.transform(raw_p1) if iso_m1 else raw_p1
-    p_succ_cond_arr = iso_chain.transform(clf_chain.predict_proba(np.column_stack([X_tree, raw_p2]))[:, 1])
+    p_succ_arr = iso_m1.transform(raw_p1) if iso_m1 else raw_p1
 
     p_intl = float(np.clip(p_intl_arr[0], 0.02, 0.96))
-    p_succ_indep = float(np.clip(p_succ_indep_arr[0], 0.02, 0.95))
-    p_succ_cond = float(np.clip(p_succ_cond_arr[0], 0.02, 0.95))
-    p_succ = float(0.55 * p_succ_cond + 0.45 * p_succ_indep)
-
-    # Coherencia axiomática de Fréchet-Kolmogorov: max(0, P1+P2-1) <= P(Y1=1 ^ Y2=1) <= min(P1, P2)
-    p_joint_stack = float(stack_meta.predict_proba(_stacking_joint_features(p_succ_indep_arr, p_intl_arr, p_succ_cond_arr))[0, 1])
-    p_joint_chain = float(p_intl * p_succ_cond)
-    frechet_lo = max(0.005, p_succ + p_intl - 1.0)
-    frechet_hi = max(frechet_lo, min(p_succ, p_intl) * 0.96)
-    p_joint = float(np.clip(0.50 * p_joint_stack + 0.50 * p_joint_chain, frechet_lo, frechet_hi))
+    p_succ = float(np.clip(p_succ_arr[0], 0.02, 0.95))
+    # Probabilidad conjunta = producto de las dos probabilidades calibradas (siempre <= min(P1, P2))
+    p_joint = float(p_succ * p_intl)
 
     shap_raw = compute_native_treeshap_matrix(_CHAMPIONS_MEM_CACHE["shap_tree_1"], X_tree)[0]
     fnames = _CHAMPIONS_MEM_CACHE.get("feature_names", [])
@@ -2422,7 +2391,6 @@ def predict_project_live(params: dict) -> dict:
 
     return {
         "country_blind_mode": True,
-        "classifier_chain_active": True,
         "exact_champion_unified": True,
         "isotonic_calibrated": True,
         "model_1_champion": _CHAMPIONS_MEM_CACHE["champ1_name"],
@@ -2430,7 +2398,6 @@ def predict_project_live(params: dict) -> dict:
         "prob_success_pct": round(p_succ * 100.0, 1),
         "prob_international_pct": round(p_intl * 100.0, 1),
         "prob_joint_global_hit_pct": round(p_joint * 100.0, 1),
-        "prob_joint_independent_pct": round(p_succ_indep * p_intl * 100.0, 1),
         "treeshap_local_drivers": top_shap_local,
         "verdict": (
             "GREENLIGHT PRIORITARIO (Alta Convicción)"

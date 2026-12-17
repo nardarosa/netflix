@@ -203,13 +203,15 @@ async function loadOfflineRecommenderMetrics() {
     const data = await res.json();
     const box = document.getElementById("debug-offline-benchmark");
     if (!box || !data || !data.models || !data.models.Hibrido_NLP_Grafo_v5) return;
-    const hyb = data.models.Hibrido_NLP_Grafo_v5;
-    const cg = data.models.Solo_Contenido_y_Grafo || { recall_at_k: 3.75 };
-    const gen = data.models.Baseline_Solo_Generos || { recall_at_k: 0.5, ndcg_at_k: 0.002 };
-    const pop = data.models.Baseline_Popularidad || { recall_at_k: 2.75 };
+    // Comparación justa: mismo segmento de candidatos (< 350k votos) del que salen los objetivos ocultos
+    const fair = (data.scenarios && data.scenarios.pool_nicho_menos_350k) || data.models;
+    const hyb = fair.Hibrido_NLP_Grafo_v5;
+    const cg = fair.Solo_Contenido_y_Grafo || {};
+    const gen = fair.Baseline_Solo_Generos || {};
+    const pop = fair.Baseline_Popularidad || {};
     box.innerHTML = `
-      <div><strong style="color:#46d369;">Híbrido CF MovieLens + Grafo:</strong> Recall@${data.k || 10} <strong>${hyb.recall_at_k}%</strong> | NDCG <strong>${Number(hyb.ndcg_at_k).toFixed(3)}</strong></div>
-      <div style="color:#888;">Contenido+Grafo: ${cg.recall_at_k}% • Pop: ${pop.recall_at_k}% • Géneros: ${gen.recall_at_k}% (${data.n_sessions_evaluated || 400} usuarios reales)</div>
+      <div><strong style="color:#46d369;">Híbrido (contenido + CF + grafo + LambdaMART):</strong> Recall@${data.k || 10} <strong>${hyb.recall_at_k}%</strong> | NDCG <strong>${Number(hyb.ndcg_at_k).toFixed(3)}</strong></div>
+      <div style="color:#888;">Popularidad: ${pop.recall_at_k}% • Contenido+Grafo: ${cg.recall_at_k}% • Géneros: ${gen.recall_at_k}% (pool &lt; 350k votos; ${data.n_sessions_evaluated} sesiones de ${data.n_distinct_users ?? "—"} usuarios)</div>
     `;
   } catch (err) {
     console.warn("[Metrics] Error cargando benchmark offline:", err);
@@ -1376,7 +1378,7 @@ async function loadBusinessSection() {
     }
     renderQuadrantScatterPlotly(data.ranking, data.global_benchmark);
     renderDubbingBarPlotly(data.ranking);
-    renderCausalDubbingBox(data.causal_dubbing, data.window_sensitivity_2021_2024);
+    renderLocalizationBox(data.localization_association, data.window_sensitivity_2021_2024);
     renderCountryGenreHeatmapPlotly(data.genre_specialization, data.ranking);
     renderHistoryErasPlotly(data.tech_eras_history || []);
     loadAndRenderMLInvestmentLab();
@@ -2532,7 +2534,7 @@ function clearSearchAndGoHome() {
 
 
 // ==============================================================================
-// 11. FUNCIONES v7.0: MOODS EN INICIO, INFERENCIA CAUSAL CEM, MATRIZ PAÍS×GÉNERO,
+// 11. FUNCIONES: MOODS EN INICIO, ASOCIACIÓN LOCALIZACIÓN-ALCANCE, MATRIZ PAÍS×GÉNERO,
 //     EXPLORADOR DE GRAFO EN PANTALLA COMPLETA Y TOUR GUIADO DE PRESENTACIÓN
 // ==============================================================================
 
@@ -2575,21 +2577,22 @@ function initHomeMoodBar() {
   });
 }
 
-function renderCausalDubbingBox(causal, winSens) {
-  const box = document.getElementById("causal-dubbing-box");
-  if (!box || !causal || !causal.causal_att_regions) return;
-  const ci = causal.causal_ci95 || [6.2, 7.5];
+function renderLocalizationBox(assoc, winSens) {
+  const box = document.getElementById("localization-assoc-box");
+  if (!box || !assoc || assoc.adjusted_diff_regions === undefined) return;
+  const ci = assoc.adjusted_ci95 || ["—", "—"];
   const rhoTxt = (winSens && winSens.spearman_rank_correlation)
     ? ` • Robustez ventana 2021–2024: <strong>&rho; = ${winSens.spearman_rank_correlation}</strong>`
     : "";
   box.innerHTML = `
     <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:4px;">
-      <strong style="color:#46d369;">🧪 Inferencia Causal Pre-Tratamiento (CEM sin sesgo post-estreno):</strong>
-      <span style="background:#1c3b27; color:#7ef29d; padding:1px 7px; border-radius:4px; font-weight:800; font-size:10.5px;">p ${causal.p_value_str} (t = ${causal.t_stat})</span>
+      <strong style="color:#46d369;">Asociación ajustada por covariables pre-estreno (emparejamiento por estratos):</strong>
+      <span style="background:#1c3b27; color:#7ef29d; padding:1px 7px; border-radius:4px; font-weight:800; font-size:10.5px;">p ${assoc.p_value_str} (t = ${assoc.t_stat})</span>
     </div>
     <div>
-      Controlando por país, género, época, formato, metraje y <strong>reputación ex-ante del director</strong> (${Number(causal.matched_treated_titles).toLocaleString()} tratados vs. ${Number(causal.matched_control_titles).toLocaleString()} controles):
-      el <strong>Efecto Causal Puro (ATT)</strong> de localizar a &ge;4 idiomas suma <strong style="color:#fff;">+${causal.causal_att_regions} países</strong> (IC 95%: [${ci[0]}, ${ci[1]}], <strong>${causal.causal_multiplier}x</strong>)${rhoTxt}.
+      Comparando títulos del mismo país, género, época, formato, duración y <strong>reputación previa del director</strong> (${Number(assoc.matched_treated_titles).toLocaleString()} con &ge;4 idiomas vs. ${Number(assoc.matched_control_titles).toLocaleString()} controles),
+      los títulos con &ge;4 idiomas aparecen en <strong style="color:#fff;">+${assoc.adjusted_diff_regions} regiones</strong> más (IC 95%: [${ci[0]}, ${ci[1]}], <strong>${assoc.adjusted_multiplier}x</strong>)${rhoTxt}.
+      <div style="color:#8b949e; font-size:10.5px; margin-top:4px;">Idiomas y regiones provienen ambos de <code>title.akas</code> (IMDb): es una asociación, no un efecto causal.</div>
     </div>
   `;
 }

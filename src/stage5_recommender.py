@@ -116,7 +116,7 @@ class CrossBorderRecommender:
         """
         Entrena un re-ranker supervisado Learning-to-Rank (`LightGBM LambdaMART`) con decaimiento
         temporal exponencial usando EXCLUSIVAMENTE las sesiones humanas de MovieLens disjuntas
-        de los 400 usuarios de prueba (`valid_sessions[400:]`), garantizando 0% de fuga de usuarios.
+        de las sesiones de evaluación (se entrena con `valid_sessions[250:]`, usuarios distintos).
         """
         sessions_p = PARQUET_DIR / "movielens_eval_sessions.parquet"
         if not sessions_p.exists() or self.cf_matrix is None or self.has_cf_mask is None:
@@ -443,7 +443,7 @@ class CrossBorderRecommender:
                 print(f"  -> Proyección Cold-Start CF completada: {proj_cov:,}/{len(self.df):,} obras (100% películas + series TV cubiertas).")
                 self._train_disjoint_lambdamart_ranker()
                 if self.ltr_ranker is not None:
-                    print("  -> Re-ranker supervisado LightGBM LambdaMART entrenado sobre sesiones humanas disjuntas (0% fuga).")
+                    print("  -> Re-ranker supervisado LightGBM LambdaMART entrenado sobre sesiones de usuarios distintos a los de evaluación.")
             except Exception as e:
                 print(f"  -> Aviso cargando CF MovieLens: {e}")
 

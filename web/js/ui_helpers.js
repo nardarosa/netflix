@@ -421,7 +421,7 @@ function renderMLTablesAndOutliers(ml) {
   const anon = ml.country_anonymization_ablation || {};
   const aId = anon.explicit_country_id_model || {};
   const aAn = anon.anonymized_country_blind_model || {};
-  const chainAb = ml.classifier_chain_joint_ablation || {};
+  const jointP = ml.joint_probability || {};
   const wfRows = (ml.walk_forward_temporal_validation || []).map(w => `
     <tr>
       <td><strong>${w.train_window} &rarr; ${w.test_year}</strong></td>
@@ -468,7 +468,7 @@ function renderMLTablesAndOutliers(ml) {
         </table>
       </div>
       <div style="background:#121212; border:1px solid #262626; border-left:3px solid #ffc107; border-radius:6px; padding:12px;">
-        <h4 style="font-size:13px; color:#ffd54f; margin-bottom:6px;">🛡️ Anonimización de País (GroupKFold) + Classifier Chain</h4>
+        <h4 style="font-size:13px; color:#ffd54f; margin-bottom:6px;">🛡️ Anonimización de País (GroupKFold) y probabilidad conjunta</h4>
         <table class="ml-mini-table" style="margin-bottom:8px;">
           <tr><th>Representación en X</th><th>Gap Overfit</th><th>Países Nuevos (GroupKFold PR-AUC)</th><th>Log-Loss ↓</th></tr>
           <tr>
@@ -485,8 +485,8 @@ function renderMLTablesAndOutliers(ml) {
           </tr>
         </table>
         <div style="font-size:11px; color:#bbb; line-height:1.5;">
-          🔗 <strong>Stacking Classifier Chain + Isotonic OOF:</strong> PR-AUC Conjunto <strong>${chainAb.classifier_chain_val_joint_pr_auc ?? "—"}</strong> (Brier <strong>${chainAb.classifier_chain_val_brier ?? "—"}</strong> vs. indep. ${chainAb.independent_product_val_brier ?? "—"}).<br>
-          ⚖️ <strong>Supervivencia IPSW:</strong> Universo base ${(ml.ipsw_survivorship_correction?.unfiltered_basics_2015_2023_universe || 0).toLocaleString()} obras • Cero fuga de caché TMDB • Sin <code>startYear</code> crudo.
+          🔗 <strong>P(éxito e internacional) = P(éxito) × P(internacional):</strong> PR-AUC conjunto en Test <strong>${jointP.test_joint_pr_auc ?? "—"}</strong> (Brier <strong>${jointP.test_joint_brier ?? "—"}</strong>, prevalencia ${jointP.test_joint_prevalence_pct ?? "—"}%).<br>
+          ⚖️ <strong>Ponderación por probabilidad de selección (IPSW):</strong> universo base ${(ml.ipsw_survivorship_correction?.unfiltered_basics_2015_2023_universe || 0).toLocaleString()} obras • sin datos de la caché TMDB como feature • sin <code>startYear</code> crudo.
         </div>
       </div>
     </div>
@@ -578,10 +578,10 @@ function initLiveMLProjectSimulator() {
     try {
       if (isUserClick) {
         runBtn.classList.add("btn-ml-loading");
-        runBtn.innerHTML = `<span class="ml-spinner"></span>Calculando con XGBoost + LightGBM...`;
+        runBtn.innerHTML = `<span class="ml-spinner"></span>Calculando con los modelos campeones...`;
         outBox.innerHTML = `
           <div class="ml-sim-skeleton">
-            Ejecutando inferencia Country-Blind (Isotonic OOF + cotas Fréchet + TreeSHAP C++)...
+            Calculando probabilidades calibradas y explicación TreeSHAP...
           </div>
         `;
       }
@@ -636,9 +636,9 @@ function initLiveMLProjectSimulator() {
       outBox.innerHTML = `
         <div class="ml-output-ready" style="background:#181818; border:1px solid rgba(255,255,255,0.1); border-radius:8px; padding:12px 14px;">
           <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:8px; text-align:center; margin-bottom:10px;">
-            <div><div style="font-size:10px; color:#94a3b8;">P(Éxito • Chain M1)</div><strong style="font-size:18px; color:#f8fafc;">${pred.prob_success_pct}%</strong></div>
+            <div><div style="font-size:10px; color:#94a3b8;">P(Éxito • M1)</div><strong style="font-size:18px; color:#f8fafc;">${pred.prob_success_pct}%</strong></div>
             <div><div style="font-size:10px; color:#94a3b8;">P(Internacional • M2)</div><strong style="font-size:18px; color:#38bdf8;">${pred.prob_international_pct}%</strong></div>
-            <div><div style="font-size:10px; color:#94a3b8;">Éxito Conjunto (M1 &cap; M2)</div><strong style="font-size:18px; color:#46d369;">${pred.prob_joint_global_hit_pct}%</strong></div>
+            <div><div style="font-size:10px; color:#94a3b8;">Éxito e internacional (M1 × M2)</div><strong style="font-size:18px; color:#46d369;">${pred.prob_joint_global_hit_pct}%</strong></div>
           </div>
           <div style="font-size:11.5px; color:#f59e0b; font-weight:700; margin-bottom:8px;">Dictamen ML: ${pred.verdict}</div>
           ${shapHtml ? `<div style="border-top:1px solid rgba(255,255,255,0.07); padding-top:8px; margin-bottom:8px;"><div style="font-size:10px; color:#94a3b8; text-transform:uppercase; margin-bottom:5px;">Explicabilidad Local TreeSHAP (Log-Odds):</div>${shapHtml}</div>` : ""}

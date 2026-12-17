@@ -1,18 +1,19 @@
 {
-  "causal_dubbing": {
-    "method": "Pre-Treatment Coarsened Exact Matching (País + Género + Lustro + Formato + Metraje + Reputación Ex-Ante del Director)",
-    "proxy_note": "num_idiomas >= 4 en title.akas mide Localización Internacional Multi-Idioma (proxy de doblaje/subtitulado comercial)",
-    "post_treatment_free": true,
+  "localization_association": {
+    "method": "Emparejamiento exacto por estratos (CEM): país + género + lustro + formato + duración + reputación previa del director",
+    "interpretation": "Asociación ajustada por covariables pre-estreno; no es un efecto causal.",
+    "data_note": "Tanto num_idiomas (tratamiento) como num_regiones (resultado) provienen de title.akas de IMDb.",
+    "pretreatment_covariates_only": true,
     "matched_treated_titles": 8257,
     "matched_control_titles": 28940,
     "naive_diff_regions": 15.11,
     "naive_multiplier": 2.72,
-    "causal_att_regions": 12.25,
-    "causal_ci95": [
+    "adjusted_diff_regions": 12.25,
+    "adjusted_ci95": [
       11.74,
       12.76
     ],
-    "causal_multiplier": 2.08,
+    "adjusted_multiplier": 2.08,
     "t_stat": 46.91,
     "p_value_str": "< 0.0001",
     "confounding_explained_pct": 19.0,
@@ -21,96 +22,96 @@
         "codigo_pais": "DK",
         "pais": "DK - Dinamarca",
         "base_sin_localizar_matched": 11.9,
-        "att_regiones_extra": 17.74,
-        "multiplicador_causal_neto": 2.49,
+        "regiones_extra_ajustadas": 17.74,
+        "multiplicador_ajustado": 2.49,
         "titulos_emparejados": 86
       },
       {
         "codigo_pais": "BR",
         "pais": "BR - Brasil",
         "base_sin_localizar_matched": 7.9,
-        "att_regiones_extra": 17.22,
-        "multiplicador_causal_neto": 3.18,
+        "regiones_extra_ajustadas": 17.22,
+        "multiplicador_ajustado": 3.18,
         "titulos_emparejados": 109
       },
       {
         "codigo_pais": "TR",
         "pais": "TR - Turquía",
         "base_sin_localizar_matched": 8.8,
-        "att_regiones_extra": 16.6,
-        "multiplicador_causal_neto": 2.88,
+        "regiones_extra_ajustadas": 16.6,
+        "multiplicador_ajustado": 2.88,
         "titulos_emparejados": 157
       },
       {
         "codigo_pais": "ES",
         "pais": "ES - España",
         "base_sin_localizar_matched": 10.2,
-        "att_regiones_extra": 16.59,
-        "multiplicador_causal_neto": 2.63,
+        "regiones_extra_ajustadas": 16.59,
+        "multiplicador_ajustado": 2.63,
         "titulos_emparejados": 274
       },
       {
         "codigo_pais": "NO",
         "pais": "NO - Noruega",
         "base_sin_localizar_matched": 12.3,
-        "att_regiones_extra": 16.45,
-        "multiplicador_causal_neto": 2.33,
+        "regiones_extra_ajustadas": 16.45,
+        "multiplicador_ajustado": 2.33,
         "titulos_emparejados": 83
       },
       {
         "codigo_pais": "IT",
         "pais": "IT - Italia",
         "base_sin_localizar_matched": 8.9,
-        "att_regiones_extra": 16.08,
-        "multiplicador_causal_neto": 2.8,
+        "regiones_extra_ajustadas": 16.08,
+        "multiplicador_ajustado": 2.8,
         "titulos_emparejados": 242
       },
       {
         "codigo_pais": "DE",
         "pais": "DE - Alemania",
         "base_sin_localizar_matched": 10.2,
-        "att_regiones_extra": 15.08,
-        "multiplicador_causal_neto": 2.48,
+        "regiones_extra_ajustadas": 15.08,
+        "multiplicador_ajustado": 2.48,
         "titulos_emparejados": 432
       },
       {
         "codigo_pais": "FR",
         "pais": "FR - Francia",
         "base_sin_localizar_matched": 12.6,
-        "att_regiones_extra": 14.82,
-        "multiplicador_causal_neto": 2.18,
+        "regiones_extra_ajustadas": 14.82,
+        "multiplicador_ajustado": 2.18,
         "titulos_emparejados": 1045
       },
       {
         "codigo_pais": "AR",
         "pais": "AR - Argentina",
         "base_sin_localizar_matched": 12.7,
-        "att_regiones_extra": 12.82,
-        "multiplicador_causal_neto": 2.01,
+        "regiones_extra_ajustadas": 12.82,
+        "multiplicador_ajustado": 2.01,
         "titulos_emparejados": 120
       },
       {
         "codigo_pais": "KR",
         "pais": "KR - Corea del Sur",
         "base_sin_localizar_matched": 16.1,
-        "att_regiones_extra": 12.49,
-        "multiplicador_causal_neto": 1.78,
+        "regiones_extra_ajustadas": 12.49,
+        "multiplicador_ajustado": 1.78,
         "titulos_emparejados": 417
       },
       {
         "codigo_pais": "JP",
         "pais": "JP - Japón",
         "base_sin_localizar_matched": 12.7,
-        "att_regiones_extra": 8.74,
-        "multiplicador_causal_neto": 1.69,
+        "regiones_extra_ajustadas": 8.74,
+        "multiplicador_ajustado": 1.69,
         "titulos_emparejados": 1573
       },
       {
         "codigo_pais": "IN",
         "pais": "IN - India",
         "base_sin_localizar_matched": 10.9,
-        "att_regiones_extra": 8.2,
-        "multiplicador_causal_neto": 1.75,
+        "regiones_extra_ajustadas": 8.2,
+        "multiplicador_ajustado": 1.75,
         "titulos_emparejados": 1365
       }
     ]
@@ -122,7 +123,7 @@
       "ES - España",
       "FR - Francia"
     ],
-    "conclusion": "Alta robustez temporal (ρ = 0.934): restringir al período 2021-2024 del tracker Top 10 conserva los líderes."
+    "conclusion": "Spearman ρ = 0.934 entre el ranking 2015-2024 y el ranking solo 2021-2024 (período con Top 10 oficial)."
   },
   "genre_specialization": {
     "countries_codes": [
