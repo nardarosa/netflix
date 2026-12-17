@@ -53,9 +53,8 @@ Cómo se descubre*.
 > idiomas, ojo: es una pista, una hipótesis que habría que probar con datos reales, no una garantía.
 >
 > **Cómo se descubren:** con un recomendador híbrido. Lo comparamos con "lo más popular", definido como las películas
-> que más usuarios de MovieLens calificaron. En el segmento de nicho empata con esa popularidad, y en el catálogo
-> completo la supera. Su ventaja clara es otra: recomienda el 35 % del catálogo, mientras que la popularidad repite
-> siempre las mismas películas, menos del 1 %.
+> que más usuarios de MovieLens calificaron. En el segmento de nicho empata con esa popularidad. Su ventaja clara es
+> otra: recomienda el 35 % del catálogo, mientras que la popularidad repite siempre las mismas películas, menos del 1 %.
 >
 > Todo el análisis excluye a Estados Unidos: la pregunta es sobre producción internacional.
 
@@ -98,31 +97,34 @@ Cómo se descubre*.
 **Quién habla:** Participante 2
 **Apoyo visual:** tabla de eras (`historical_trends_report.md`), tabla de lugares semanales por año, asociación de
 localización (`localization_association_report.md`) y tabla de eficiencia de costos (`financial_and_bias_audit.md`).
+Las cifras que no se dicen van en pantalla: mediana de 11 regiones (8 en VHS y DVD), 82,67 % con 5 regiones o más,
+brecha de 25,4 p.p. en la era DVD, 1.547 vs. 1.121 títulos distintos, 34,8 % de lugares en 2022, corte el 2023-10-22,
+IC [11,74; 12,76] de la localización, 13 de 57 países con muestra válida de costos, Brasil 7,07, Turquía 6,01 y
+España 5,17 M de horas por USD 1 M.
 
 **Guion:**
 > Encontramos tres tendencias, y cada una viene con una recomendación.
 >
-> **Tendencia uno: el contenido no anglosajón ganó alcance con el streaming.** Miramos cuatro eras: VHS, DVD, streaming
-> temprano y suscripción global. En esta última, de 2017 a 2024, un título no anglosajón llega a una mediana de 11
-> regiones, contra 8 en las eras de VHS y DVD, y el 82,67 % llega a cinco regiones o más. La brecha con el contenido
-> anglo bajó de 25,1 puntos en el VHS, y 25,4 en el DVD, a 12,9 hoy.
+> Primero, una aclaración: cuando decimos "no anglo" hablamos de todos los países menos Estados Unidos y Reino Unido.
+> O sea que Canadá y Australia cuentan como no anglo.
 >
-> En el Top 10 hay que separar dos cosas. Títulos distintos: el contenido no anglo aporta 1.547 contra 1.121 anglo.
-> Y lugares semanales, que cuentan cada vez que un título aparece en el ranking de un país en una semana. Con datos
-> hasta el 22 de octubre de 2023, el contenido no anglo ocupa el 30,0 % de los lugares en 2021, el 34,8 % en 2022 y
-> el 37,4 % en 2023. Ojo: 2021 empieza en julio y 2023 termina en octubre, por eso comparamos porcentajes.
+> **Tendencia uno: el contenido no anglosajón ganó alcance con el streaming.** Comparamos cuatro eras, del VHS a la
+> suscripción global. La brecha con el contenido anglo para llegar a varias regiones se achicó a la mitad: de 25,1
+> puntos en la era del VHS a 12,9 hoy. Y en el Top 10 de Netflix el contenido no anglo gana lugares cada año: de
+> 30,0 % en 2021 a 37,4 % en 2023. Pero todavía es minoría y tiene menos horas por título.
 >
 > **Tendencia dos: la localización en varios idiomas va de la mano de más alcance.** Comparamos títulos parecidos en
-> todo lo que se sabe antes del estreno. Los que tienen cuatro idiomas o más aparecen en 12,25 regiones más, con un
-> intervalo de 11,74 a 12,76. Pero tomen esto con cautela: idiomas y regiones salen de la misma fuente y se
-> correlacionan en 0,887. Es una asociación, no una causa. La tratamos como hipótesis a probar.
+> todo lo que se sabe antes del estreno. Los que tienen cuatro idiomas o más aparecen en 12,25 regiones más. Pero
+> tomen esto con cautela: idiomas y regiones salen de la misma fuente y se correlacionan en 0,887. Es una
+> asociación, no una causa. La tratamos como hipótesis a probar.
 >
-> **Tendencia tres: el costo por hora vista.** Nuestra primera versión decía que Colombia rendía 51,9 millones de
-> horas por millón invertido. Lo descartamos: el 99,2 % de sus horas son de series, que no tienen presupuesto público;
-> solo dos de sus películas están en el Top 10 y el costo sale de apenas 12 presupuestos. Ahora comparamos película
-> contra película, y solo si el país tiene al menos 10 películas en el Top 10 y 10 presupuestos. Eso cumplen 13 de 57
-> países. Polonia rinde 8,02 millones de horas por millón; Brasil, 7,07; Turquía, 6,01; España, 5,17; Corea, 2,21.
+> **Tendencia tres: el costo por hora vista.** Comparamos película contra película, y solo en los países con
+> suficientes películas en el Top 10 y suficientes presupuestos. Polonia es la que más rinde: 8,02 millones de horas
+> por millón invertido. Brasil y Turquía también rinden mucho, y Corea queda en 2,21: es cara.
 > Recomendación: un hub premium, más co-producciones de películas de bajo costo.
+
+*Cifras habladas en este bloque (máximo 10): 25,1 · 12,9 · 30,0 % · 37,4 % · cuatro idiomas · 12,25 · 0,887 ·
+8,02 · 2,21 = 9.*
 
 **Transición:** "Ahora, ¿qué países concretamente?"
 
@@ -202,9 +204,7 @@ localización (`localization_association_report.md`) y tabla de eficiencia de co
 > temporada y elenco de varios mercados.
 >
 > Un punto clave: **Corea surge del análisis de países**, que acabamos de ver. El simulador **no recibe el país**. Solo
-> compara perfiles de proyecto y de equipo sobre el mismo proyecto. Antes mostraba una línea de "mejor retorno" que
-> terminaba en Rumania, pero salía de ordenar países solo por costo, porque la probabilidad era igual para todos. La
-> eliminamos.
+> compara perfiles de proyecto y de equipo sobre el mismo proyecto.
 >
 > Pasamos el mismo proyecto con tres equipos. Con un equipo que ya exportó obras, la probabilidad de que sea exitosa
 > **e** internacional es 68,0 %. Con un autor reconocido y elenco local, 49,7 %. Con un equipo debutante, 20,2 %.
@@ -220,7 +220,8 @@ localización (`localization_association_report.md`) y tabla de eficiencia de co
 ### Bloque 7 · 17:30 – 20:20 | 2 min 50 s
 **Quién habla:** Participante 1
 **Apoyo visual:** esquema simple del recomendador (contenido + usuarios parecidos + grafo de actores → re-ranking →
-lista diversa) y la tabla de `recommender_evaluation.md` con los dos escenarios. La **Figura 9**
+lista diversa), la tabla de `recommender_evaluation.md` con los dos escenarios y una lámina con el diseño del A/B test
+(`HALLAZGOS_Y_DECISION.md` §5). La **Figura 9**
 (`output/figures/9_curva_pr_auc_recomendador_usuarios.png`) queda de respaldo.
 
 **Guion:**
@@ -234,15 +235,20 @@ lista diversa) y la tabla de `recommender_evaluation.md` con los dos escenarios.
 > Lo comparamos contra "lo más popular", que significa las películas que más usuarios de MovieLens calificaron.
 > En el segmento de nicho, el de menos de 350.000 votos, la popularidad acierta el 15,2 % y el híbrido el 14,4 %. Es
 > un **empate**: la diferencia es de menos 0,8 puntos, con un intervalo de menos 6,8 a más 5,2, que incluye el cero.
-> En el catálogo completo, el híbrido gana: 13,6 % contra 5,2 %. Pero si alargamos la lista a 100, la popularidad
-> gana: 50,0 % contra 33,6 %.
+> En el catálogo completo el híbrido da 13,6 % contra 5,2 %, pero esa comparación lo favorece: las películas ocultas
+> nunca son de las más votadas. Por eso tomamos como válida la de nicho, que es un empate. Y si alargamos la lista a
+> 100, la popularidad gana: 50,0 % contra 33,6 %.
 >
-> Nuestra primera versión comparaba contra la popularidad por votos de IMDb, que daba 6,4 %. Ese número queda solo como
-> referencia: no es la definición correcta.
+> Entonces, ¿para qué sirve el híbrido? La ventaja que defendemos es la cobertura: recomienda el 35 % del catálogo; la
+> popularidad, 0,8 %. Un título nuevo necesita eso para tener exposición. Además supera a los modelos de solo
+> géneros, 3,2 %, y de contenido más grafo, 7,2 %. Con más datos de MovieLens esto podría cambiar.
 >
-> Entonces, ¿para qué sirve el híbrido? Primero, cubre el 35 % del catálogo; la popularidad, 0,8 %. Un título nuevo
-> necesita eso para tener exposición. Y segundo, supera a los modelos de solo géneros, 3,2 %, y de contenido más
-> grafo, 7,2 %. Con más datos de MovieLens esto podría cambiar.
+> Y algo importante: esta evaluación mira lo que los usuarios hicieron con el sistema anterior, no lo que harían con
+> el nuevo. Para eso dejamos diseñado un A/B test. Repartimos cuentas al azar, mitad con el recomendador actual y
+> mitad con el híbrido. La métrica principal es la retención a 60 días; también miramos horas vistas y cuántas cuentas
+> ven un título internacional recomendado, y cuidamos que no empeoren el tiempo hasta empezar a ver, los abandonos ni
+> la diversidad. Como ejemplo hipotético, para detectar medio punto de mejora harían falta unas 55.000 cuentas por
+> grupo. Se lanza solo si la retención mejora con un intervalo que no incluye el cero.
 
 **Transición:** "Ahora lo ven funcionando. Participante 3 guía la demo."
 
@@ -255,8 +261,8 @@ guardadas como plan B.
 
 **Flujo exacto de pantallas:**
 
-1. **Inicio → buscador** (≈ 30 s). Escribir `money hest` (con el error de tipeo). La app sugiere la corrección
-   ("¿Quisiste decir…?") y muestra coincidencias.
+1. **Inicio → buscador** (≈ 30 s). Escribir `money hest` (con el error de tipeo). La app corrige la búsqueda
+   ("Mostrando resultados corregidos automáticamente") y muestra coincidencias.
    > "La búsqueda tolera errores de tipeo y muestra solo catálogo internacional."
 2. **Ficha de un título coreano → "Más títulos similares"** (≈ 40 s). Abrir un título coreano del resultado o del
    carrusel, **darle "me gusta"** y volver a Inicio.
@@ -274,8 +280,8 @@ guardadas como plan B.
    drama sobre una red de corrupción entre dos países". Tocar **Predecir con Modelos ML**. Después cambiar director,
    guionista y elenco a Debutante / Elenco Nuevo y predecir de nuevo.
    > "El simulador no recibe el país: compara equipos sobre el mismo proyecto. Con el equipo con historial, la
-   > probabilidad conjunta da alrededor de 68 %; con debutantes cae a alrededor de 20 %. Y ya no aparece la línea de
-   > 'mejor retorno' con Rumania, porque solo ordenaba por costo. Abajo se ve qué factores empujan la predicción."
+   > probabilidad conjunta da alrededor de 68 %; con debutantes cae a alrededor de 20 %. Abajo se ve qué factores
+   > empujan la predicción."
 
 **Transición:** "Para cerrar, Participante 2 les cuenta qué no puede decir este análisis."
 
@@ -308,7 +314,8 @@ guardadas como plan B.
    ```powershell
    python -m unittest discover -s tests
    ```
-   Tiene que decir `Ran 11 tests` y `OK`.
+   Tiene que decir `Ran 12 tests` y `OK`. En un clon sin las sesiones de MovieLens dice
+   `OK (skipped=1)`: se saltea el test de LambdaMART (ver paso 6).
 2. Levantar la app:
    ```powershell
    python run_app.py
@@ -328,30 +335,41 @@ guardadas como plan B.
 
 | # | Dato | Valor |
 | :---: | :--- | :--- |
-| 1 | Recomendador, nicho (< 350k votos), Recall@10 | popularidad MovieLens **15,2 %** vs. híbrido **14,4 %**: **empate** (−0,8 p.p., IC [−6,8; +5,2]) |
-| 2 | Recomendador, catálogo completo, Recall@10 | popularidad **5,2 %** vs. híbrido **13,6 %** (+8,4 p.p., IC [+3,2; +13,6]) |
+| 1 | Corea, éxito + internacional real en test | **35,4 %** (#1 en el ranking ML) |
+| 2 | Corea, horas vistas en el Top 10 | **9.662 M de horas** (mayoría series) |
+| 3 | Recomendador, nicho (< 350k votos), Recall@10 | híbrido **14,4 %** vs. popularidad MovieLens **15,2 %**: **empate** |
+| 4 | Ventaja del híbrido | cobertura **35 %** del catálogo vs. **0,8 %** |
+| 5 | Propuesta (serie crimen/drama) | equipo con historial **68 %** vs. debutante **20 %** |
+| 6 | Lugares semanales no anglo en el Top 10 | de **30,0 %** (2021) a **37,4 %** (2023) |
+
+### Datos de consulta
+
+| # | Dato | Valor |
+| :---: | :--- | :--- |
+| 1 | Recomendador, nicho: diferencia | −0,8 p.p., IC [−6,8; +5,2] (incluye el cero) |
+| 2 | Recomendador, catálogo completo, Recall@10 | popularidad 5,2 % vs. híbrido 13,6 % (+8,4 p.p., IC [+3,2; +13,6]); **no es victoria**: la comparación favorece al híbrido porque las películas ocultas nunca son de las más votadas. La válida es la de nicho |
 | 3 | Recall@100 | popularidad **50,0 %** vs. híbrido **33,6 %** (gana la popularidad) |
-| 4 | Ventaja real del híbrido | cobertura **35 %** del catálogo vs. **0,8 %**; supera a solo géneros (3,2 %) y a contenido + grafo (7,2 %) |
-| 5 | Referencia anterior | popularidad por votos de IMDb: 6,4 % (solo referencia, ya no es la comparación) |
-| 6 | Evaluación | **250 sesiones de 160 usuarios**; LambdaMART con otros 98 usuarios, 0 compartidos |
-| 7 | Uso de MovieLens | todo `ml-latest-small`; solo el **8,11 %** de las calificaciones cae en el catálogo internacional; `ml-latest` completo no se descargó |
-| 8 | Corea (ranking ML) | **#1, 76,4 / 100**; 35,4 % éxito + internacional real en test |
-| 9 | Corea (descriptivo) | 955 títulos, **+0,37** calidad, **+5,95** alcance, 213 en Top 10, **9.662 M de horas** (mayoría series); también superan el promedio Japón, Francia, Dinamarca, Argentina y Bélgica |
-| 10 | Spearman | **0,693** (probabilidad predicha vs. realidad) y **0,614** (puntaje final vs. realidad) |
-| 11 | Puntaje final de países | probabilidad predicha + costo + usuarios de internet + ajuste por sesgo de IMDb; el modelo no recibe el país |
-| 12 | Era no anglo (2017-2024) | mediana **11 regiones**, **82,67 %** con >= 5; 1.547 vs. 1.121 títulos distintos; era DVD (1997-2009) mediana 8, 69,83 % |
-| 13 | Lugares semanales no anglo (corte **2023-10-22**) | **30,0 %** (2021), **34,8 %** (2022), **37,4 %** (2023) |
-| 14 | Localización >= 4 idiomas | **+12,25 regiones**, IC [11,74; 12,76]; correlación idiomas-regiones **0,887** (hipótesis, no causa) |
-| 15 | Colombia | "51,9 M h por USD 1 M" **descartado**: 99,2 % series, 2 películas en el Top 10, 12 presupuestos; métrica válida en **13 de 57** países |
-| 16 | Homónimos (horas mal asignadas) | **0,79 %** (hubs, sin EE. UU., desde 2015), **2,65 %** (sin EE. UU.), **5,89 %** (todo el catálogo); Corea sigue #1 |
-| 17 | Variables principales | modelo de éxito: **duración**; modelo de internacionalización: **exportación previa del director y del elenco** |
-| 18 | LR vs. LightGBM, éxito (test) | PR-AUC 0,441 vs. 0,439 (empate); Brier 0,112 vs. **0,110**; LightGBM "mejor en promedio" en validación cruzada |
-| 19 | Propuesta (serie crimen/drama) | equipo con historial **68,0 %** · autor + elenco local 49,7 % · debutante **20,2 %**; el simulador no recibe el país |
+| 4 | Híbrido vs. otros modelos (nicho) | supera a solo géneros (3,2 %) y a contenido + grafo (7,2 %) |
+| 5 | Evaluación | **250 sesiones de 160 usuarios**; LambdaMART con otros 98 usuarios, 0 compartidos |
+| 6 | Uso de MovieLens | todo `ml-latest-small`; solo el **8,11 %** de las calificaciones cae en el catálogo internacional; `ml-latest` completo no se descargó |
+| 7 | Corea (ranking ML) | **#1, 76,4 / 100** |
+| 8 | Corea (descriptivo) | 955 títulos, **+0,37** calidad, **+5,95** alcance, 213 en Top 10; también superan el promedio Japón, Francia, Dinamarca, Argentina y Bélgica |
+| 9 | Spearman | **0,693** (probabilidad predicha vs. realidad) y **0,614** (puntaje final vs. realidad) |
+| 10 | Puntaje final de países | probabilidad predicha + costo + usuarios de internet + ajuste por sesgo de IMDb; el modelo no recibe el país |
+| 11 | Era no anglo (2017-2024) | mediana **11 regiones**, **82,67 %** con >= 5; 1.547 vs. 1.121 títulos distintos; era DVD (1997-2009) mediana 8, 69,83 % |
+| 12 | Lugares semanales no anglo (corte **2023-10-22**) | 30,0 % (2021), **34,8 %** (2022), 37,4 % (2023); "no anglo" = todos menos EE. UU. y Reino Unido (incluye Canadá y Australia) |
+| 13 | Localización >= 4 idiomas | **+12,25 regiones**, IC [11,74; 12,76]; correlación idiomas-regiones **0,887** (hipótesis, no causa) |
+| 14 | Costos | métrica película contra película válida en **13 de 57** países |
+| 15 | Homónimos (horas mal asignadas) | **0,79 %** (hubs, sin EE. UU., desde 2015), **2,65 %** (sin EE. UU.), **5,89 %** (todo el catálogo); Corea sigue #1 |
+| 16 | Variables principales | modelo de éxito: **duración**; modelo de internacionalización: **exportación previa del director y del elenco** |
+| 17 | LR vs. LightGBM, éxito (test) | PR-AUC 0,441 vs. 0,439 (empate); Brier 0,112 vs. **0,110**; LightGBM "mejor en promedio" en validación cruzada |
+| 18 | Propuesta, valores exactos | equipo con historial 68,0 % · autor + elenco local 49,7 % · debutante 20,2 %; el simulador no recibe el país |
+| 19 | A/B test (EJEMPLO HIPOTÉTICO) | retención base 90 %, mejora mínima 0,5 puntos, 5 % de significancia, 80 % de potencia → unas 55.000 cuentas por grupo (55.252) |
 
 Datos de apoyo, por si preguntan: 1.130.064 títulos iniciales → 35.967 en el corpus ML · `title_basics` 282 MB → 3,1 MB
 con tipos chicos · eficiencia por película válida: Polonia 8,02, Brasil 7,07, Turquía 6,01, España 5,17, Corea 2,21
 (M de horas por USD 1 M) · MAP del híbrido 0,0687 vs. 0,0265 de la popularidad de MovieLens · `scikit-learn==1.7.0` ·
-tests 11/11 OK.
+tests 12/12 OK.
 
 ---
 
@@ -359,7 +377,9 @@ tests 11/11 OK.
 
 | No decir | Decir |
 | :--- | :--- |
-| "Acierta 2,25 veces más que lo más popular" / "multiplica por 2,6x" | "En nicho empata con la popularidad de MovieLens; en catálogo completo gana; su ventaja es la cobertura (35 % vs. 0,8 %)." |
+| "Acierta 2,25 veces más que lo más popular" / "multiplica por 2,6x" | "En nicho empata con la popularidad de MovieLens; su ventaja es la cobertura (35 % vs. 0,8 %)." |
+| "En el catálogo completo el híbrido gana" | "En el catálogo completo da 13,6 % contra 5,2 %, pero esa comparación lo favorece: las películas ocultas nunca son de las más votadas. La válida es la de nicho, que es un empate." |
+| "El contenido no anglo ya ocupa más lugares del Top 10 que el anglo" | "Gana lugares cada año (de 30,0 % a 37,4 %), pero todavía es minoría y tiene menos horas por título." |
 | "Corea es el único país grande que supera el promedio en calidad y alcance" | "Es el que más supera el promedio en las dos cosas a la vez (+0,37 y +5,95)." |
 | "Dos lentes independientes" | "Dos enfoques que se complementan (comparten datos de IMDb y del Top 10)." |
 | "Ganó en las cinco particiones" | "Fue el mejor en promedio en la validación cruzada." |
@@ -367,3 +387,20 @@ tests 11/11 OK.
 | "Del 27 % al 36 % de los lugares del Top 10" | "30,0 % → 34,8 % → 37,4 % de los lugares semanales, con corte el 2023-10-22." |
 | "El simulador recomienda un país" / "Mejor retorno: Rumania" | "Corea sale del análisis de países; el simulador no recibe el país." |
 | "La localización causa más alcance" | "Va de la mano de más alcance (correlación 0,887); es una hipótesis a probar." |
+
+---
+
+## 5. Si preguntan por versiones anteriores
+
+Estos relatos salieron de los textos hablados. Usarlos solo si alguien pregunta qué cambió.
+
+* **Colombia, 51,9 M de horas por millón (bloque 3).** La primera versión decía que Colombia rendía 51,9 millones de
+  horas por millón invertido. Lo descartamos: el 99,2 % de sus horas son de series, que no tienen presupuesto público;
+  solo dos de sus películas están en el Top 10 y el costo sale de apenas 12 presupuestos. Ahora comparamos película
+  contra película, y solo si el país tiene al menos 10 películas en el Top 10 y 10 presupuestos (cumplen 13 de 57).
+* **Rumania como "mejor retorno" (bloques 6 y 8).** El simulador mostraba una línea de "mejor retorno" que terminaba
+  en Rumania, pero salía de ordenar países solo por costo, porque la probabilidad era igual para todos. La eliminamos:
+  el simulador no recibe el país.
+* **Popularidad por votos de IMDb, 6,4 % (bloque 7).** La primera versión comparaba el recomendador contra la
+  popularidad por votos de IMDb, que en el nicho daba 6,4 %. Ese número queda solo como referencia: la definición
+  correcta de la clase es cuántos usuarios de MovieLens calificaron cada película (15,2 % en el nicho).

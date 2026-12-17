@@ -15,9 +15,11 @@ títulos se descubran?
    historial internacional), y localizadas en al menos 4 idiomas desde el lanzamiento. La localización es una
    hipótesis a probar con datos reales (correlación idiomas-regiones de 0,887, pero ambos datos salen de la misma fuente).
 3. **Cómo se descubren:** con el recomendador híbrido. Contra "lo más popular" (definido como los usuarios de
-   MovieLens que calificaron cada película) **empata** en el segmento de nicho (14,4 % vs. 15,2 %) y gana en el
-   catálogo completo (13,6 % vs. 5,2 %). Su ventaja real es que cubre el 35 % del catálogo (la popularidad, 0,8 %) y
-   que supera a los modelos de solo géneros y de contenido + grafo.
+   MovieLens que calificaron cada película) **empata** en el segmento de nicho (14,4 % vs. 15,2 %), que es la
+   comparación válida. En el catálogo completo da 13,6 % vs. 5,2 %, pero esa comparación lo favorece: las películas
+   ocultas siempre tienen menos de 350.000 votos, así que nunca son de las más votadas, que son las que recomienda la
+   popularidad. Su ventaja real es la **cobertura**: recomienda el 35 % del catálogo (la popularidad, 0,8 %); además
+   supera a los modelos de solo géneros y de contenido + grafo.
 
 Todos los números salen de `output/reports/` (archivo indicado en cada sección). Las fuentes están en `DATOS.md`.
 
@@ -75,8 +77,11 @@ entre 2021-07-04 y el corte del **2023-10-22**), el contenido no anglo ocupa, so
 Sobre todos los lugares (incluyendo los sin origen, entre el 15,9 % y el 18,2 %) los porcentajes son 25,2 %, 29,3 % y 30,6 %.
 2021 y 2023 son años parciales, por eso comparamos porcentajes y no totales.
 
-**Recomendación:** seguir moviendo producción hacia originales no anglosajones: ya ocupan más lugares del Top 10
-que el contenido anglo, aunque todavía con menos horas por título.
+**Qué es "no anglo".** Todos los países de origen menos EE. UU. y Reino Unido (en el reporte, "Anglo (US/GB)").
+Por eso Canadá y Australia cuentan como no anglo.
+
+**Recomendación:** seguir moviendo producción hacia originales no anglosajones: ganan lugares en el Top 10 cada año
+(de 30,0 % en 2021 a 37,4 % en 2023), aunque todavía son minoría y tienen menos horas por título.
 **Cautela:** es una tendencia temporal, no un efecto causal; IMDb registra más títulos alternativos en obras recientes,
 y el Top 10 de Netflix solo existe desde 2021.
 
@@ -271,11 +276,14 @@ película. La popularidad por votos de IMDb (la que usábamos antes, con 6,4 %) 
 
 * **Nicho (< 350k votos):** el híbrido y la popularidad de MovieLens **empatan**: −0,8 p.p., IC 95 % bootstrap
   pareado de −6,8 a +5,2 p.p. (el intervalo incluye el cero). No podemos decir que el híbrido gane.
-* **Catálogo completo:** el híbrido gana a la popularidad de MovieLens: +8,4 p.p. (IC 95 %: +3,2 a +13,6).
+* **Catálogo completo:** el híbrido da +8,4 p.p. sobre la popularidad de MovieLens (IC 95 %: +3,2 a +13,6), pero
+  **no lo contamos como victoria**: la comparación lo favorece, porque las películas ocultas siempre tienen menos de
+  350.000 votos (máximo 322.388) y nunca son de las más votadas, que son justo las que recomienda la popularidad.
+  La comparación válida es la de nicho, que da empate.
 * **Listas más largas:** en Recall@100 la popularidad gana (50,0 % vs. 33,6 % del híbrido); en Recall@50, 32,4 % vs. 28,8 %.
-* **Lo que sí logra el híbrido:** supera a solo géneros y a contenido + grafo (+7,2 p.p. en el nicho, IC +3,6 a +11,2), y
-  **cubre el 35 % del catálogo evaluado** (34,97 % en el nicho) frente al **0,8 %** de la popularidad. Eso importa para que
-  los títulos internacionales nuevos tengan exposición, algo que "lo más popular" no hace.
+* **La ventaja a defender es la cobertura:** el híbrido **cubre el 35 % del catálogo evaluado** (34,97 % en el nicho)
+  frente al **0,8 %** de la popularidad. Eso importa para que los títulos internacionales nuevos tengan exposición, algo
+  que "lo más popular" no hace. Además supera a solo géneros y a contenido + grafo (+7,2 p.p. en el nicho, IC +3,6 a +11,2).
 * Contra la popularidad por votos de IMDb (referencia) el híbrido sí gana en el nicho (+8,0 p.p., IC +2,8 a +13,2).
 
 **Cuántos datos de MovieLens usamos.** Todo `ml-latest-small`: 100.836 calificaciones, 610 usuarios y 9.724 películas
@@ -286,6 +294,23 @@ incertidumbre y quizá otro resultado frente a la popularidad.
 **Recomendación:** usar el híbrido para lanzar cada original internacional a los usuarios con historial afín
 (misma familia de contenido, mismos actores o usuarios parecidos), por su cobertura y diversidad, y no presentarlo como
 "más preciso que lo más popular" en el segmento de nicho.
+
+### Diseño del A/B test (propuesto, no se puede correr sin datos de Netflix)
+
+**Por qué hace falta.** La evaluación offline mide lo que el usuario hizo con el sistema anterior, no lo que haría
+con el nuevo. Para saber si el híbrido cambia el comportamiento hay que probarlo con usuarios reales.
+
+* **Hipótesis:** el híbrido mejora la retención y el descubrimiento de títulos internacionales.
+* **Grupos:** control = el recomendador actual; tratamiento = el híbrido. Asignación al azar por cuenta, 50/50,
+  estratificada por país y antigüedad de la cuenta.
+* **Métrica principal:** retención a 60 días.
+* **Métricas secundarias:** horas vistas por cuenta y porcentaje de cuentas que ven un título internacional recomendado.
+* **Métricas de control** (no tienen que empeorar): tiempo hasta empezar a ver algo, abandonos y diversidad del consumo.
+* **Tamaño de muestra — EJEMPLO HIPOTÉTICO** (no tenemos datos de Netflix): con retención base de 90 %, mejora mínima
+  a detectar de 0,5 puntos (90,0 % → 90,5 %), 5 % de significancia (bilateral) y 80 % de potencia, la fórmula de dos
+  proporciones da **55.252 cuentas por grupo** (unas 55.000).
+* **Regla de decisión:** se lanza si la retención mejora con un IC 95 % que no incluye el cero y ninguna métrica de
+  control empeora.
 
 ## 6. La app
 

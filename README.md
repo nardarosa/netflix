@@ -21,7 +21,7 @@ Todos los números de los documentos salen de `output/reports/*.json` y `output/
 | Recomendador | `src/stage5_recommender.py`, `src/actor_graph.py`, `src/evaluate_recommender.py`, `src/ml_popularity.py` | Híbrido contenido + filtrado colaborativo + grafo de actores + LambdaMART, evaluado contra la popularidad de MovieLens (usuarios que calificaron cada película) y, como referencia, la popularidad por votos de IMDb |
 | Auditoría | `src/top10_validation.py` | Mide los homónimos del cruce Top 10 - catálogo (`top10_homonyms_audit.md`) |
 | App | `server.py`, `run_app.py`, `web/` | FastAPI + frontend: catálogo, recomendaciones, ranking de países y simulador de proyectos |
-| Tests | `tests/test_netflix_system.py` | 11 tests de integridad de datos, métricas y app |
+| Tests | `tests/test_netflix_system.py` | 12 tests de integridad de datos, métricas y app (en un clon limpio se saltea 1, el de LambdaMART, hasta regenerar las sesiones de MovieLens) |
 
 ## Cómo correrlo
 
@@ -49,8 +49,9 @@ recrearlo. Se usa todo `ml-latest-small`, pero solo el 8,11 % de sus calificacio
 
 **Resultado principal del recomendador (250 sesiones, 160 usuarios).** En el segmento de nicho (< 350k votos) el híbrido
 y la popularidad de MovieLens **empatan** en Recall@10 (14,4 % vs. 15,2 %; −0,8 p.p., IC 95 % −6,8 a +5,2). En el catálogo
-completo el híbrido gana (13,6 % vs. 5,2 %; +8,4 p.p., IC +3,2 a +13,6), pero en Recall@100 la popularidad gana (50,0 % vs.
-33,6 %). La ventaja del híbrido es la cobertura (35 % del catálogo vs. 0,8 %) y superar a solo géneros y a contenido +
-grafo. Detalle en `HALLAZGOS_Y_DECISION.md` y `output/reports/recommender_evaluation.md`.
+completo da 13,6 % vs. 5,2 % (+8,4 p.p., IC +3,2 a +13,6), pero esa comparación favorece al híbrido: las películas
+ocultas siempre tienen menos de 350k votos y nunca son de las más votadas, que son las que recomienda la popularidad. La
+comparación válida es la de nicho (empate). En Recall@100 la popularidad gana (50,0 % vs. 33,6 %). La ventaja a defender
+del híbrido es la cobertura (35 % del catálogo vs. 0,8 %); además supera a solo géneros y a contenido + grafo. Detalle en `HALLAZGOS_Y_DECISION.md` y `output/reports/recommender_evaluation.md`.
 
 Para usar la API de TMDB en vivo, copiar `.env.example` a `.env` y completar la clave (opcional).

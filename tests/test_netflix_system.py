@@ -114,7 +114,6 @@ class TestNetflixSystem(unittest.TestCase):
         self.assertIsNotNone(rec.cf_matrix, "La matriz de Filtrado Colaborativo MovieLens debe estar cargada")
         self.assertIsNotNone(rec.cf_projected_matrix, "La proyección CF Cold-Start debe cubrir el 100% de películas y series")
         self.assertEqual(rec.cf_projected_matrix.shape, (len(rec.df), 64))
-        self.assertIsNotNone(rec.ltr_ranker, "El re-ranker supervisado LightGBM LambdaMART debe estar activo")
         self.assertEqual(
             int((rec.df["domestic_region"] == "US").sum()),
             0,
@@ -159,11 +158,21 @@ class TestNetflixSystem(unittest.TestCase):
             self.assertIn(key, boot_niche)
         self.assertLess(boot_niche["ci95_low_pp"], boot_niche["ci95_high_pp"])
 
-        # Catálogo completo: el híbrido supera a la popularidad de MovieLens con IC que excluye el cero
+        # Catálogo completo: el híbrido supera a la popularidad de MovieLens con IC que excluye el cero.
+        # Ojo: esta comparación favorece al híbrido (los objetivos ocultos tienen < 350k votos); la válida es la de nicho.
         full = metrics["scenarios"]["catalogo_completo"]
         self.assertGreater(full["Hibrido_NLP_Grafo_v5"]["recall_at_k"], full["Baseline_Popularidad"]["recall_at_k"])
         boot_full = metrics["paired_bootstrap_hybrid_vs_popularity"]["catalogo_completo"]
         self.assertGreater(boot_full["ci95_low_pp"], 0.0)
+
+    @unittest.skipUnless(
+        (PARQUET_DIR / "movielens_eval_sessions.parquet").exists(),
+        "Falta output/parquet/movielens_eval_sessions.parquet (no está en git). Para regenerarlo: bajar MovieLens "
+        "ml-latest-small en data/movielens/ y correr `python src/rebuild_directors_countries_and_cf.py --cf-only`.",
+    )
+    def test_04b_lambdamart_reranker_active(self):
+        """Verifica que el re-ranker LambdaMART esté activo (necesita las sesiones de MovieLens, que no están en git)."""
+        self.assertIsNotNone(server.recommender.ltr_ranker, "El re-ranker supervisado LightGBM LambdaMART debe estar activo")
 
     def test_05_geopolitical_restrictions_cost_parity_and_portfolio(self):
         """Verifica que China (CN) sea Mercado Restringido excluido de CAPEX y mercados maduros no figuren como Low-Cost."""

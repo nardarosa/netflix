@@ -11,6 +11,11 @@
 
 ## Escenario A: catálogo completo (1,776 candidatos)
 
+**Ojo: esta comparación favorece al híbrido.** Los objetivos ocultos siempre tienen menos de 350k votos
+(máximo 322,388), así que nunca son de las películas más votadas, que son justo las que recomienda
+la popularidad. Por eso la ventaja del híbrido acá no cuenta como victoria: la comparación válida es la del escenario B
+(nicho), que da empate.
+
 | Modelo | Recall@10 | NDCG@10 | Diversidad intra-lista | Cobertura |
 | :--- | :---: | :---: | :---: | :---: |
 | Popularidad MovieLens (más usuarios que la calificaron) | 5.2% (13/250) | 0.0192 | 79.0% | 0.84% |
@@ -34,7 +39,8 @@
 * Híbrido vs. popularidad MovieLens (pool de nicho): -0.8 p.p.
   (IC 95%: -6.8 a 5.2 p.p.)
 * Híbrido vs. popularidad MovieLens (catálogo completo): 8.4 p.p.
-  (IC 95%: 3.2 a 13.6 p.p.)
+  (IC 95%: 3.2 a 13.6 p.p.).
+  Comparación que favorece al híbrido (ver escenario A); no se usa como victoria.
 * Híbrido vs. popularidad IMDb (pool de nicho, referencia anterior): 8.0 p.p.
   (IC 95%: 2.8 a 13.2 p.p.)
 * Híbrido vs. contenido + grafo (pool de nicho): 7.2 p.p.
@@ -44,3 +50,6 @@
 calificaron cada película, contados con las calificaciones de entrenamiento (sin los pares objetivo ocultos).
 La popularidad por votos de IMDb queda como referencia, porque recomienda blockbusters que por construcción
 nunca son el objetivo en el escenario A.
+
+**Ventaja a defender: la cobertura.** El híbrido llega a recomendar el 34.97% del catálogo
+de nicho; la popularidad MovieLens, el 0.8%.

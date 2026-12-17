@@ -283,6 +283,11 @@ def run_offline_recommender_benchmark(max_sessions: int = EVAL_SESSIONS, k: int 
 
 ## Escenario A: catálogo completo ({len(df_eval):,} candidatos)
 
+**Ojo: esta comparación favorece al híbrido.** Los objetivos ocultos siempre tienen menos de 350k votos
+(máximo {int(np.max(target_votes)):,}), así que nunca son de las películas más votadas, que son justo las que recomienda
+la popularidad. Por eso la ventaja del híbrido acá no cuenta como victoria: la comparación válida es la del escenario B
+(nicho), que da empate.
+
 {_table(full_metrics)}
 
 ## Escenario B: pool de nicho, < 350k votos ({int(niche_mask.sum()):,} candidatos) — comparación justa contra popularidad
@@ -294,7 +299,8 @@ def run_offline_recommender_benchmark(max_sessions: int = EVAL_SESSIONS, k: int 
 * Híbrido vs. popularidad MovieLens (pool de nicho): {hyb_vs_pop['pool_nicho_menos_350k']['diff_recall_pp']} p.p.
   (IC 95%: {hyb_vs_pop['pool_nicho_menos_350k']['ci95_low_pp']} a {hyb_vs_pop['pool_nicho_menos_350k']['ci95_high_pp']} p.p.)
 * Híbrido vs. popularidad MovieLens (catálogo completo): {hyb_vs_pop['catalogo_completo']['diff_recall_pp']} p.p.
-  (IC 95%: {hyb_vs_pop['catalogo_completo']['ci95_low_pp']} a {hyb_vs_pop['catalogo_completo']['ci95_high_pp']} p.p.)
+  (IC 95%: {hyb_vs_pop['catalogo_completo']['ci95_low_pp']} a {hyb_vs_pop['catalogo_completo']['ci95_high_pp']} p.p.).
+  Comparación que favorece al híbrido (ver escenario A); no se usa como victoria.
 * Híbrido vs. popularidad IMDb (pool de nicho, referencia anterior): {hyb_vs_pop_imdb['pool_nicho_menos_350k']['diff_recall_pp']} p.p.
   (IC 95%: {hyb_vs_pop_imdb['pool_nicho_menos_350k']['ci95_low_pp']} a {hyb_vs_pop_imdb['pool_nicho_menos_350k']['ci95_high_pp']} p.p.)
 * Híbrido vs. contenido + grafo (pool de nicho): {hyb_vs_cg['diff_recall_pp']} p.p.
@@ -304,6 +310,9 @@ def run_offline_recommender_benchmark(max_sessions: int = EVAL_SESSIONS, k: int 
 calificaron cada película, contados con las calificaciones de entrenamiento (sin los pares objetivo ocultos).
 La popularidad por votos de IMDb queda como referencia, porque recomienda blockbusters que por construcción
 nunca son el objetivo en el escenario A.
+
+**Ventaja a defender: la cobertura.** El híbrido llega a recomendar el {niche_metrics['Hibrido_NLP_Grafo_v5']['catalog_coverage_pct']}% del catálogo
+de nicho; la popularidad MovieLens, el {niche_metrics['Baseline_Popularidad']['catalog_coverage_pct']}%.
 """
     md_out.write_text(md_text, encoding="utf-8")
     print(f"[Eval MovieLens] Resultados guardados en {json_out.name}")

@@ -1,7 +1,7 @@
 # Resumen de números verificados (auditoría técnica)
 
 Todo sale de ejecutar el código y leer `output/reports/`. Base de comparación ("antes") = commit `83eec84`
-("Revision codigo"). Nada de esto está commiteado. Tests: **11/11 OK** (`python -m unittest discover -s tests -v`).
+("Revision codigo"). Nada de esto está commiteado. Tests: **12/12 OK** (`python -m unittest discover -s tests -v`; en un clon limpio, 11 OK y 1 salteado).
 
 ---
 
@@ -46,14 +46,15 @@ debe descargar MovieLens y correr `python src/rebuild_directors_countries_and_cf
 | Nicho, contenido + grafo / géneros | 7,2 % / 3,2 % | 7,2 % / 3,2 % (híbrido +7,2 p.p., IC [+3,6; +11,2] sobre contenido+grafo) |
 | **Catálogo completo**, Recall@10: popularidad MovieLens | 0,8 % (IMDb) | **5,2 %** (13/250), NDCG 0,0192 |
 | Catálogo completo, híbrido | 13,6 % | **13,6 %** (34/250), NDCG 0,0771 |
-| Catálogo completo, híbrido − popularidad MovieLens | +12,8 (vs. IMDb) | **+8,4 p.p., IC [+3,2; +13,6]** |
+| Catálogo completo, híbrido − popularidad MovieLens | +12,8 (vs. IMDb) | **+8,4 p.p., IC [+3,2; +13,6]**; **no es victoria**: la comparación favorece al híbrido porque las películas ocultas siempre tienen < 350k votos y nunca son de las más votadas; la válida es la de nicho (empate) |
 | Cobertura de catálogo | híbrido 35,0 % / popularidad 0,8 % | híbrido **34,97 %** (nicho) y **35,02 %** (completo); popularidad MovieLens **0,8 %** |
 | Diversidad intra-lista (nicho) | híbrido 54,7 % | híbrido 54,7 %, popularidad MovieLens 74,3 % |
 | **Figura 9 / bloque ML**: MAP híbrido vs. popularidad MovieLens | 0,0687 vs. 0,0104 (IMDb) | **0,0687 vs. 0,0265** |
 | Recall@50 / @100, híbrido vs. popularidad MovieLens | 28,8 / 33,6 vs. 13,6 / 37,2 (IMDb) | 28,8 / 33,6 vs. **32,4 / 50,0** → la popularidad MovieLens **supera al híbrido en listas largas** |
 
-**Lectura honesta:** contra la popularidad de la clase, el híbrido gana en el catálogo completo, empata en el pool de
-nicho y pierde en listas largas (K = 50 y 100). Gana con claridad a géneros, a contenido+grafo y a la popularidad por
+**Lectura honesta:** contra la popularidad de la clase, el híbrido empata en el pool de nicho, que es la comparación
+válida, y pierde en listas largas (K = 50 y 100). En el catálogo completo da 13,6 % contra 5,2 %, pero esa comparación
+lo favorece: las películas ocultas nunca son de las más votadas. Gana con claridad a géneros, a contenido+grafo y a la popularidad por
 votos de IMDb. Su ventaja real es la **cobertura** (recomienda el 35 % del catálogo contra 0,8 %).
 
 **Uso de MovieLens (tarea 3, `movielens_usage.json`):** se usa **todo** `ml-latest-small` (100.836 calificaciones, 610
@@ -155,7 +156,7 @@ El 0,693 mide la **probabilidad**, no el puntaje compuesto (0,614). Agregar cost
 | CV de 5 folds | **Solo promedio y desvío** (`pr_auc_mean/std`, `roc_auc`, `f1`, `log_loss_mean`); **no se guardan los puntajes de cada fold** |
 | Botón **Ampliar** del grafo | Abre un explorador a pantalla completa (`/api/user/graph-network`), 1 salto → 2 saltos. Sin historial muestra una "red semilla internacional"; con perfil activo (clics, "me gusta") muestra la red personalizada. Clic en un actor busca su filmografía. También se abre desde Inicio. Para la demo: **dar "me gusta" antes** de ampliar. |
 | Línea "mejor retorno: Rumania" | Salía de `exitos_esperados = (20 / costo del país) × P(conjunta) × sesgo`: como la probabilidad es igual para todos los países, ordenaba solo por costo (Rumania, Colombia, Polonia…). **Eliminada** del simulador y de la API; ahora la interfaz dice que no recibe el país |
-| Tests | **11/11 OK** (`Ran 11 tests`, `OK`) |
+| Tests | **12/12 OK** (`Ran 12 tests`, `OK`); en un clon limpio `OK (skipped=1)`: se saltea el test de LambdaMART si faltan las sesiones de MovieLens |
 
 ---
 
@@ -168,7 +169,7 @@ El 0,693 mide la **probabilidad**, no el puntaje compuesto (0,614). Agregar cost
 2. **`.tsv.gz` de IMDb** (title.akas, basics, ratings, crew): hacen falta para reconstruir el maestro y **corregir los homónimos de
    raíz** (hoy solo medidos) y para regenerar `series_episodes` y `ml_raw_anomalies` (sin script actual).
 3. **Tendencia 27 % → 36 %**: no coincide con los datos (30,0 → 37,4); definir cuál método se presenta.
-4. `node` no está instalado: los JS (`app.js`, `ui_helpers.js`) no se validaron con `node --check`; los tests solo revisan que existan.
+4. `node` ya está instalado: `web/js/app.js` pasa `node --check`; los tests solo revisan que los JS existan.
 5. `material_defensa/.Rhistory` apareció en la carpeta; no es mío, lo dejé como estaba.
 6. El simulador sigue sin recibir país: sus "probabilidades" comparan perfiles de equipo, no son pronósticos.
 
@@ -182,7 +183,7 @@ El 0,693 mide la **probabilidad**, no el puntaje compuesto (0,614). Agregar cost
 | "El híbrido gana a popularidad con IC > 0" | Solo en catálogo completo: **+8,4 p.p., IC [+3,2; +13,6]** (5,2 % vs. 13,6 %), escenario favorable al híbrido porque los objetivos tienen < 350k votos. |
 | "16 veces" / "12,8 p.p." (vs. popularidad IMDb en catálogo completo) | **Eliminar.** |
 | "El híbrido supera a la popularidad en Recall@50/100" | **Falso**: popularidad MovieLens 32,4 % / 50,0 % vs. híbrido 28,8 % / 33,6 %. |
-| Ventaja a defender del recomendador | Cobertura (35 % vs. 0,8 %), supera a modelos de contenido/géneros, y gana en el Top-10 del catálogo completo. |
+| Ventaja a defender del recomendador | **Cobertura (35 % vs. 0,8 %)** y que supera a modelos de contenido/géneros. **No** decir que gana en el catálogo completo: esa comparación lo favorece (las películas ocultas nunca son de las más votadas). |
 | "MAP 0,0704" | Obsoleto. Vigente: híbrido **0,0687** vs. popularidad MovieLens **0,0265**. |
 | "Corea es el único país grande que supera el benchmark en calidad **y** alcance" | **Eliminar.** Usar: "Corea tiene el mayor margen en calidad (+0,37) y alcance (+5,95), 213 títulos y 9.662 M h en el Top 10". |
 | "Colombia: 51,9 M h por USD 1 M" / "Colombia es la más eficiente" | **Eliminar.** Métrica inválida (99,2 % series, 2 películas, 12 presupuestos). Se puede decir que Brasil (7,07), Turquía (6,01), España (5,17) y México (3,95) son eficientes **en películas**. |

@@ -377,7 +377,9 @@ de la popularidad de MovieLens (Figura 9); la de votos de IMDb (0,0104) queda so
 **IC (intervalo de confianza).** Rango donde probablemente está el valor real. Lo calculamos con bootstrap pareado:
 remuestreamos las 250 sesiones 5.000 veces y miramos la diferencia en cada remuestreo. *Defensa:* "La mejora sobre
 popularidad por votos de IMDb (primera ronda, referencia) está entre +2,8 y +13,2 puntos con 95 % de confianza. Contra
-la popularidad de MovieLens: en el nicho, de −6,8 a +5,2 (incluye el cero: empate); en catálogo completo, de +3,2 a +13,6."
+la popularidad de MovieLens: en el nicho, de −6,8 a +5,2 (incluye el cero: empate); en catálogo completo, de +3,2 a +13,6,
+pero esa comparación lo favorece: las películas ocultas nunca son de las más votadas. Por eso tomamos como válida la
+de nicho, y la ventaja que defendemos es la cobertura (35 % vs. 0,8 %)."
 
 **Asociación ajustada por covariables pre-estreno vs. causalidad.** Comparamos títulos parecidos en todo lo que se
 sabe antes del estreno (país, género, lustro, formato, duración, reputación del director), con y sin localización
@@ -409,7 +411,7 @@ números en dos corridas."
 Esta sección agrega los cambios de la segunda ronda. Las secciones 1 a 6 conservan la historia de la primera ronda;
 **todo lo que ahí figure como "popularidad 6,4 %", "2,25 veces" o "Spearman 0,693 del ranking" quedó superado por esta
 sección** y está marcado así donde aparece. Los números salen de `RESUMEN_NUMEROS_VERIFICADOS.md` y de
-`output/reports/`. Nada está commiteado. Tests: **11/11 OK**.
+`output/reports/`. Nada está commiteado. Tests: **12/12 OK** (ver la fila "Tests" de 7.3).
 
 ### 7.1 Por qué se hizo y qué se encontró
 
@@ -445,6 +447,7 @@ sección** y está marcado así donde aparece. Los números salen de `RESUMEN_NU
 | `src/audit_budgets_and_bias.py`, `src/business_service.py` | Modificado | Eficiencia película contra película, con `n` y bandera de validez; la app muestra "n/d" si no hay muestra. | Reemplaza la métrica que mezclaba series con películas. |
 | `src/stage3_history_trends.py` | Modificado | Sección "lugares semanales por país", por año y con la fecha de corte. | Separar títulos distintos de lugares semanales. |
 | `tests/test_netflix_system.py` | Modificado | Test 04: el híbrido debe ganar a géneros, a contenido + grafo y a la popularidad por votos de IMDb; contra la popularidad de MovieLens se exige que gane solo en catálogo completo y que en el nicho se reporte con su IC. Test 11: ya no existe `recommended_hubs_for_project`. | Cambios intencionales; el resultado "empate" no debía romper el test. |
+| `tests/test_netflix_system.py` (corrección posterior) | Modificado | La verificación de que LambdaMART esté activo pasó a un test propio (`test_04b_lambdamart_reranker_active`), que se saltea si falta `output/parquet/movielens_eval_sessions.parquet` (no está en git) y explica cómo regenerarlo. El resto del test 04 corre siempre. Total: 12 tests. | En un clon limpio el test 04 fallaba por un archivo que no se sube a git. |
 | `output/reports/*` y `output/parquet/*` | Regenerados | `recommender_metrics.json`, `recommender_evaluation.md`, `investment_ml_metrics.json` (solo cambió el bloque del recomendador), `financial_and_bias_audit.md`, `country_financials_and_bias.parquet`, `historical_trends_report.md`, `top10_homonyms_audit.*`, `movielens_usage.json`, `movielens_item_popularity.parquet`. | Salidas de lo anterior. |
 | `HALLAZGOS_Y_DECISION.md`, `DATOS.md`, `README.md`, esta guía y `GUION_PRESENTACION_25MIN.md` | Modificado | Actualizados con los números de esta ronda. | Que la documentación no contradiga los reportes. |
 
@@ -456,7 +459,7 @@ sección** y está marcado así donde aparece. Los números salen de `RESUMEN_NU
 | :--- | :--- | :--- |
 | Popularidad usada como baseline | votos de IMDb | usuarios de MovieLens que calificaron (IMDb como referencia) |
 | Nicho (< 350k votos), Recall@10 | híbrido 14,4 % vs. popularidad 6,4 % (IMDb) | popularidad MovieLens **15,2 %** (38/250) vs. híbrido **14,4 %** (36/250): **empate**, −0,8 p.p., IC [−6,8; +5,2] |
-| Catálogo completo, Recall@10 | híbrido 13,6 % vs. 0,8 % (IMDb) | popularidad MovieLens **5,2 %** (13/250) vs. híbrido **13,6 %** (34/250): +8,4 p.p., IC [+3,2; +13,6] |
+| Catálogo completo, Recall@10 | híbrido 13,6 % vs. 0,8 % (IMDb) | popularidad MovieLens **5,2 %** (13/250) vs. híbrido **13,6 %** (34/250): +8,4 p.p., IC [+3,2; +13,6]; **no es victoria**: la comparación favorece al híbrido porque las películas ocultas siempre tienen < 350k votos y nunca son de las más votadas; la válida es la de nicho (empate) |
 | Recall@100 | híbrido 33,6 % vs. 37,2 % (IMDb) | popularidad MovieLens **50,0 %** vs. híbrido **33,6 %**: la popularidad gana |
 | Recall@50 | híbrido 28,8 % vs. 13,6 % (IMDb) | popularidad MovieLens 32,4 % vs. híbrido 28,8 % |
 | MAP (Figura 9) | híbrido 0,0687 vs. 0,0104 (IMDb) | híbrido **0,0687** vs. popularidad MovieLens **0,0265** |
@@ -474,7 +477,7 @@ sección** y está marcado así donde aparece. Los números salen de `RESUMEN_NU
 | Variable principal de M1 / M2 | "historial del equipo" | M1: **duración**; M2: **exportación previa del director y del elenco** |
 | Validación cruzada | "mejor en los 5 folds" | se guarda solo promedio y desvío: "el mejor **en promedio**" |
 | Simulador | línea "mejor retorno: Rumania" | sin esa línea; nota visible "no recibe el país" |
-| Tests | 11/11 OK | 11/11 OK |
+| Tests | 11/11 OK | **12/12 OK** (el test 04 se separó en dos; en un clon limpio, 11 OK y 1 salteado) |
 
 ### 7.4 Pendiente (necesita datos externos o descargas grandes)
 

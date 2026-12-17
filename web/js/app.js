@@ -215,8 +215,8 @@ async function loadOfflineRecommenderMetrics() {
     const gen = niche.Baseline_Solo_Generos || {};
     box.innerHTML = `
       <div><strong style="color:#46d369;">Híbrido (contenido + CF + grafo + LambdaMART):</strong> Recall@${data.k || 10} <strong>${hybN.recall_at_k}%</strong> (nicho &lt; 350k votos) • <strong>${hybF.recall_at_k}%</strong> (catálogo completo) • NDCG ${Number(hybN.ndcg_at_k).toFixed(3)}</div>
-      <div style="color:#888;">Popularidad MovieLens (usuarios que calificaron): ${popN.recall_at_k}% nicho • ${popF.recall_at_k}% catálogo completo. Diferencia del híbrido: ${fmtCI(boot.pool_nicho_menos_350k)} en nicho (sin diferencia clara) y ${fmtCI(boot.catalogo_completo)} en catálogo completo.</div>
-      <div style="color:#888;">Referencias en nicho: popularidad IMDb ${popImdbN.recall_at_k ?? "—"}% • Contenido+Grafo ${cg.recall_at_k}% • Géneros ${gen.recall_at_k}% • Cobertura del híbrido ${hybN.catalog_coverage_pct}% del catálogo (popularidad ${popN.catalog_coverage_pct}%). ${data.n_sessions_evaluated} sesiones de ${data.n_distinct_users ?? "—"} usuarios.</div>
+      <div style="color:#888;">Popularidad MovieLens (usuarios que calificaron): ${popN.recall_at_k}% nicho • ${popF.recall_at_k}% catálogo completo. Diferencia del híbrido: ${fmtCI(boot.pool_nicho_menos_350k)} en nicho (empate) y ${fmtCI(boot.catalogo_completo)} en catálogo completo (comparación que favorece al híbrido: los objetivos ocultos nunca son de los más votados; la válida es la de nicho).</div>
+      <div style="color:#888;">Referencias en nicho: popularidad IMDb ${popImdbN.recall_at_k ?? "—"}% • Contenido+Grafo ${cg.recall_at_k}% • Géneros ${gen.recall_at_k}% • <strong>Ventaja del híbrido: cobertura</strong> ${hybN.catalog_coverage_pct}% del catálogo (popularidad ${popN.catalog_coverage_pct}%). ${data.n_sessions_evaluated} sesiones de ${data.n_distinct_users ?? "—"} usuarios.</div>
     `;
   } catch (err) {
     console.warn("[Metrics] Error cargando benchmark offline:", err);
