@@ -221,8 +221,7 @@ España 5,17 M de horas por USD 1 M.
 **Quién habla:** Participante 1
 **Apoyo visual:** esquema simple del recomendador (contenido + usuarios parecidos + grafo de actores → re-ranking →
 lista diversa), la tabla de `recommender_evaluation.md` con los dos escenarios y una lámina con el diseño del A/B test
-(`HALLAZGOS_Y_DECISION.md` §5). La **Figura 9**
-(`output/figures/9_curva_pr_auc_recomendador_usuarios.png`) queda de respaldo.
+(`HALLAZGOS_Y_DECISION.md` §5).
 
 **Guion:**
 > El recomendador combina cuatro señales: qué tan parecido es el contenido, qué les gustó a usuarios parecidos, con qué
