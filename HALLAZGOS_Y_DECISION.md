@@ -5,8 +5,8 @@ títulos se descubran?
 
 **Respuesta corta:**
 1. **Dónde:** Corea del Sur como hub principal: es #1 tanto en la matriz descriptiva (calidad, alcance y horas) como
-   en el ranking del modelo ML, y en el set de test es el país donde más títulos fueron a la vez exitosos e
-   internacionales (35,4 %). No es el único país por encima del promedio, pero es el que más lo supera en calidad y
+   en el ranking del modelo ML, y en el set de test es el país con mayor proporción de títulos a la vez
+   exitosos e internacionales (35,4 %). No es el único país por encima del promedio, pero es el que más lo supera en calidad y
    en alcance a la vez (+0,37 y +5,95) y el que más horas acumula (9.662 M). Segunda línea: Japón, India y Turquía
    (top 5 no anglo del modelo) y España (segundo país en horas vistas del Top 10). Para co-producciones de bajo costo
    en películas: Brasil, Polonia, Turquía y México (Colombia quedó sin dato válido, ver Tendencia 3). China, Rusia e

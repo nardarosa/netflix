@@ -15,17 +15,17 @@ costos, las tendencias y varias frases (ver la sección 4, "Frases que ya no se 
 | # | Inicio – Fin | Duración | Tema | Quién habla |
 | :---: | :---: | :---: | :--- | :--- |
 | 1 | 00:00 – 02:30 | 2 min 30 s | Apertura, pregunta y respuesta corta | Participante 1 |
-| 2 | 02:30 – 05:30 | 3 min 00 s | Datos y cómo los preparamos | Participante 1 |
-| 3 | 05:30 – 09:30 | 4 min 00 s | Tres tendencias del mercado | Participante 2 |
-| 4 | 09:30 – 12:30 | 3 min 00 s | Dónde invertir: hubs y ranking de países | Participante 2 |
-| 5 | 12:30 – 15:30 | 3 min 00 s | Modelos de machine learning | Participante 3 |
-| 6 | 15:30 – 17:30 | 2 min 00 s | Propuesta de contenido | Participante 3 |
-| 7 | 17:30 – 20:20 | 2 min 50 s | Recomendador: cómo asegurar el descubrimiento | Participante 1 |
+| 2 | 02:30 – 04:50 | 2 min 20 s | Datos y cómo los preparamos | Participante 1 |
+| 3 | 04:50 – 08:50 | 4 min 00 s | Tres tendencias del mercado | Participante 2 |
+| 4 | 08:50 – 11:50 | 3 min 00 s | Dónde invertir: hubs y ranking de países | Participante 2 |
+| 5 | 11:50 – 14:50 | 3 min 00 s | Modelos de machine learning | Participante 3 |
+| 6 | 14:50 – 16:50 | 2 min 00 s | Propuesta de contenido | Participante 3 |
+| 7 | 16:50 – 20:20 | 3 min 30 s | Recomendador: cómo asegurar el descubrimiento | Participante 1 |
 | 8 | 20:20 – 23:40 | 3 min 20 s | Demo en vivo de la app | Participante 3 (con P1 en el teclado) |
 | 9 | 23:40 – 25:00 | 1 min 20 s | Limitaciones y cierre | Participante 2 |
 | | | **25 min 00 s** | | |
 
-**Carga por persona:** Participante 1 = 2:30 + 3:00 + 2:50 = **8 min 20 s**. Participante 2 = 4:00 + 3:00 + 1:20 =
+**Carga por persona:** Participante 1 = 2:30 + 2:20 + 3:30 = **8 min 20 s**. Participante 2 = 4:00 + 3:00 + 1:20 =
 **8 min 20 s**. Participante 3 = 3:00 + 2:00 + 3:20 = **8 min 20 s**.
 
 ---
@@ -46,7 +46,7 @@ Cómo se descubre*.
 > no nos favorecen.
 >
 > **Dónde:** Corea del Sur como hub principal. Es primera en nuestro análisis descriptivo y en el modelo de machine
-> learning, y en los datos de prueba es el país donde más títulos fueron a la vez exitosos e internacionales: 35,4 %.
+> learning, y en los datos de prueba es el país con mayor proporción de títulos a la vez exitosos e internacionales: 35,4 %.
 > Como segunda línea, Japón, India, Turquía y España.
 >
 > **Qué:** una serie de crimen y drama, con un equipo que ya exportó obras antes. Y sobre la localización en varios
@@ -62,7 +62,7 @@ Cómo se descubre*.
 
 ---
 
-### Bloque 2 · 02:30 – 05:30 | 3 min 00 s
+### Bloque 2 · 02:30 – 04:50 | 2 min 20 s
 **Quién habla:** Participante 1
 **Apoyo visual:** tabla de fuentes (`DATOS.md`), cascada de filtros (`waterfall_population_report.md`) y tabla de memoria
 (`mem_profile_report.json`).
@@ -93,7 +93,7 @@ Cómo se descubre*.
 
 ---
 
-### Bloque 3 · 05:30 – 09:30 | 4 min 00 s
+### Bloque 3 · 04:50 – 08:50 | 4 min 00 s
 **Quién habla:** Participante 2
 **Apoyo visual:** tabla de eras (`historical_trends_report.md`), tabla de lugares semanales por año, asociación de
 localización (`localization_association_report.md`) y tabla de eficiencia de costos (`financial_and_bias_audit.md`).
@@ -130,7 +130,7 @@ España 5,17 M de horas por USD 1 M.
 
 ---
 
-### Bloque 4 · 09:30 – 12:30 | 3 min 00 s
+### Bloque 4 · 08:50 – 11:50 | 3 min 00 s
 **Quién habla:** Participante 2
 **Apoyo visual:** matriz de hubs (Corea destacada), tabla del ranking de países del modelo (top 8) y la **Figura 8**
 (`output/figures/8_contraste_inversion_paises_test_vs_realidad.png`).
@@ -162,7 +162,7 @@ España 5,17 M de horas por USD 1 M.
 
 ---
 
-### Bloque 5 · 12:30 – 15:30 | 3 min 00 s
+### Bloque 5 · 11:50 – 14:50 | 3 min 00 s
 **Quién habla:** Participante 3
 **Apoyo visual:** tabla de los 5 modelos en validación cruzada, tabla "Baseline vs. campeón en test", **Figura 7**
 (calibración) y factores SHAP principales.
@@ -195,7 +195,7 @@ España 5,17 M de horas por USD 1 M.
 
 ---
 
-### Bloque 6 · 15:30 – 17:30 | 2 min 00 s
+### Bloque 6 · 14:50 – 16:50 | 2 min 00 s
 **Quién habla:** Participante 3
 **Apoyo visual:** tabla de los tres escenarios (A, B, C) de `HALLAZGOS_Y_DECISION.md` §4.
 
@@ -217,7 +217,7 @@ España 5,17 M de horas por USD 1 M.
 
 ---
 
-### Bloque 7 · 17:30 – 20:20 | 2 min 50 s
+### Bloque 7 · 16:50 – 20:20 | 3 min 30 s
 **Quién habla:** Participante 1
 **Apoyo visual:** esquema simple del recomendador (contenido + usuarios parecidos + grafo de actores → re-ranking →
 lista diversa), la tabla de `recommender_evaluation.md` con los dos escenarios y una lámina con el diseño del A/B test
@@ -300,7 +300,7 @@ guardadas como plan B.
 > recomendador.
 >
 > Con esos límites, nuestra respuesta es: Corea como hub, equipos con historial, localización en cuatro idiomas como
-> hipótesis a probar, y un recomendador híbrido que le da exposición a todo el catálogo. Muchas gracias, quedamos a
+> hipótesis a probar, y un recomendador híbrido que le da exposición a una parte mucho mayor del catálogo que lo más popular. Muchas gracias, quedamos a
 > disposición para preguntas.
 
 ---
