@@ -2240,6 +2240,40 @@ class _SafeModelUnpickler(pickle.Unpickler):
         return super().find_class(module, name)
 
 
+def _patch_sklearn_cross_version(obj, _seen: set[int] | None = None):
+    """
+    Garantiza compatibilidad bidireccional al deserializar pipelines entre
+    scikit-learn 1.7.x (donde SimpleImputer usa `_fit_dtype`) y 1.8+/1.9+
+    (donde SimpleImputer renombró el atributo interno a `_fill_dtype`).
+    """
+    if obj is None:
+        return obj
+    if _seen is None:
+        _seen = set()
+    oid = id(obj)
+    if oid in _seen:
+        return obj
+    _seen.add(oid)
+
+    if isinstance(obj, SimpleImputer):
+        if hasattr(obj, "_fit_dtype") and not hasattr(obj, "_fill_dtype"):
+            obj._fill_dtype = obj._fit_dtype
+        elif hasattr(obj, "_fill_dtype") and not hasattr(obj, "_fit_dtype"):
+            obj._fit_dtype = obj._fill_dtype
+
+    if isinstance(obj, dict):
+        for v in obj.values():
+            _patch_sklearn_cross_version(v, _seen)
+    elif isinstance(obj, (list, tuple)):
+        for v in obj:
+            _patch_sklearn_cross_version(v, _seen)
+    elif hasattr(obj, "__dict__"):
+        for attr_name in ("transformers_", "transformers", "steps", "named_steps", "estimator", "estimators_"):
+            if hasattr(obj, attr_name):
+                _patch_sklearn_cross_version(getattr(obj, attr_name), _seen)
+    return obj
+
+
 def predict_project_live(params: dict) -> dict:
     """
     Predice un proyecto hipotético con los mismos campeones elegidos en Validation, sus calibradores
@@ -2248,7 +2282,8 @@ def predict_project_live(params: dict) -> dict:
     global _CHAMPIONS_MEM_CACHE
     sim_pkl = DATA_DIR / "ml_greenlight_simulator.pkl"
     if (_CHAMPIONS_MEM_CACHE is None or _CHAMPIONS_MEM_CACHE.get("version") != "v15") and sim_pkl.exists():
-        _CHAMPIONS_MEM_CACHE = _SafeModelUnpickler(io.BytesIO(sim_pkl.read_bytes())).load()
+        loaded_bundle = _SafeModelUnpickler(io.BytesIO(sim_pkl.read_bytes())).load()
+        _CHAMPIONS_MEM_CACHE = _patch_sklearn_cross_version(loaded_bundle)
 
     if _CHAMPIONS_MEM_CACHE is None or _CHAMPIONS_MEM_CACHE.get("version") != "v15":
         return {"error": "Modelos ML en proceso de carga."}
