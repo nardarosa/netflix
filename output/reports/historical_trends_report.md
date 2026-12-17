@@ -33,3 +33,19 @@ distribución internacional, no de audiencia.
    (el contenido anglo sigue adelante).
 3. **Cautela:** es una asociación temporal, no un efecto causal. Parte del aumento puede deberse a que IMDb registra
    más títulos alternativos en obras recientes, y el Top 10 de Netflix solo existe desde 2021.
+
+### Lugares semanales en los Top 10 por país (apariciones), no títulos distintos
+Fuente: `data/netflix_top10_countries.tsv`, 225,760 lugares (un título en el ranking de un país en una
+semana), de **2021-07-04** a **2023-10-22** (fecha de corte: último dato publicado del Top 10
+semanal que usamos). 2021 cubre solo desde julio y 2023 solo hasta octubre, así que comparamos porcentajes, no totales.
+
+| Año | Semanas | Lugares | No anglo | Anglo (US/GB) | Sin origen | % no anglo (sobre los que tienen origen) | % no anglo (sobre todos los lugares) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| 2021 | 26 | 48,880 | 12,311 | 28,712 | 7,857 | **30.0%** | 25.2% |
+| 2022 | 52 | 96,900 | 28,364 | 53,092 | 15,444 | **34.8%** | 29.3% |
+| 2023 | 43 | 79,980 | 24,495 | 40,953 | 14,532 | **37.4%** | 30.6% |
+
+**Cómo leerlo:** esto mide cuánto del espacio de los rankings por país ocupa el contenido no anglo. Es otra cosa que
+los 1.547 vs. 1.121 títulos distintos de la tabla de eras: allí cada título cuenta una vez; acá cuenta una vez por
+país y por semana. "Sin origen" son lugares de títulos que no cruzan con el catálogo maestro (menos de 100 votos
+en IMDb o nombres que no coinciden); no entran en la primera columna de porcentaje.

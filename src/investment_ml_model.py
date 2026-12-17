@@ -1457,13 +1457,15 @@ def compute_recommender_pr_auc_summary() -> dict:
         if len(valid_sessions) >= eval_cap:
             break
 
-    pop_scores_global = 0.65 * log_votes + 0.35 * bayes_norm
+    # Baseline de popularidad de la clase: usuarios distintos de MovieLens que calificaron cada película
+    from src.ml_popularity import movielens_popularity_scores
+    pop_scores_global = movielens_popularity_scores(df_eval["tconst"].tolist(), tie_break_log_votes=log_votes)
     k_grid = [1, 2, 3, 5, 10, 15, 20, 30, 50, 75, 100]
     ranks_map = {m: [] for m in ["Baseline_Popularidad", "Baseline_Solo_Generos", "Solo_Contenido_y_Grafo", "Hibrido_NLP_Grafo_v5"]}
 
     for history_idxs, target_idx in valid_sessions:
         hist_set = set(history_idxs)
-        s_pop = pop_scores_global.copy()
+        s_pop = pop_scores_global.astype(np.float64).copy()
         s_gen = 0.78 * cosine_similarity(np.asarray(genre_matrix[history_idxs].mean(axis=0)), genre_matrix).flatten() + 0.22 * bayes_norm
 
         u_meta = np.asarray(meta_eval[history_idxs].mean(axis=0))
@@ -1517,7 +1519,7 @@ def compute_recommender_pr_auc_summary() -> dict:
     styles = {
         "Hibrido_NLP_Grafo_v5": ("#E50914", "4. Híbrido (contenido + CF + grafo + LambdaMART)", "-"),
         "Solo_Contenido_y_Grafo": ("#2a9d8f", "3. Contenido + Grafo de Actores 2-Hop", "--"),
-        "Baseline_Popularidad": ("#ff9f1c", "2. Baseline Popularidad Global", "-."),
+        "Baseline_Popularidad": ("#ff9f1c", "2. Popularidad (usuarios de MovieLens)", "-."),
         "Baseline_Solo_Generos": ("#6c757d", "1. Baseline Solo Géneros", ":"),
     }
     proj_cov_pct = round(float((rec.cf_confidence > 0).mean()) * 100.0, 1) if rec.cf_confidence is not None else 12.1
@@ -2373,22 +2375,6 @@ def predict_project_live(params: dict) -> dict:
         reverse=True,
     )[:6]
 
-    candidate_hubs = ["KR", "IN", "AR", "ES", "TR", "JP", "PL", "DK", "MX", "BR", "RO", "CO"]
-    best_hubs = []
-    for c_code in candidate_hubs:
-        c_cost = float(cost_map.get(c_code, 5.0))
-        b_mult = float(bias_map.get(c_code, 1.10)) ** 0.65
-        n_units_per_20m = round(20.0 / max(1.6, c_cost), 1)
-        expected_hits_per_20m = round(n_units_per_20m * p_joint * b_mult, 2)
-        best_hubs.append({
-            "codigo_pais": c_code,
-            "pais": formatear_pais(c_code),
-            "costo_local_usd_m": round(c_cost, 2),
-            "unidades_por_20m_usd": n_units_per_20m,
-            "exitos_internacionales_esperados_por_20m": expected_hits_per_20m,
-        })
-    best_hubs.sort(key=lambda x: x["exitos_internacionales_esperados_por_20m"], reverse=True)
-
     return {
         "country_blind_mode": True,
         "exact_champion_unified": True,
@@ -2404,7 +2390,9 @@ def predict_project_live(params: dict) -> dict:
             if p_joint >= 0.22
             else ("CO-PRODUCCIÓN / LICENCIA SELECTIVA" if p_joint >= 0.10 else "RIESGO ELEVADO — REVISAR GUION/ELENCO")
         ),
-        "recommended_hubs_for_project": best_hubs[:5],
+        # El simulador no recibe el país: solo compara perfiles de proyecto y equipo. El dónde invertir sale del
+        # ranking de países (country_ml_greenlight_scores), no de este cálculo.
+        "country_input": False,
     }
 
 

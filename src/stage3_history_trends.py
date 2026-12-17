@@ -11,7 +11,48 @@ import numpy as np
 
 import sys
 sys.path.append(str(Path(__file__).resolve().parent.parent))
-from config import PARQUET_FILES, REPORTS_DIR, TECH_ERAS
+from config import PARQUET_FILES, RAW_DATASETS, REPORTS_DIR, TECH_ERAS
+
+
+def weekly_slots_by_origin() -> dict:
+    """
+    Cuenta LUGARES SEMANALES (apariciones) en los Top 10 por país de Netflix, año a año, separando contenido
+    anglo (origen US/GB) de no anglo. Un lugar = un título en el ranking de un país en una semana. Es distinto de
+    contar títulos distintos: un título que dura 10 semanas en 30 países ocupa 300 lugares.
+
+    El origen sale de cruzar el nombre del título con el catálogo maestro (mismo cruce que el resto del proyecto).
+    Los títulos que no cruzan se reportan aparte como "sin origen" y no entran en el porcentaje.
+    """
+    master = pd.read_parquet(PARQUET_FILES["master"], columns=["primaryTitle", "domestic_region", "in_netflix_top10"])
+    master = master[master["in_netflix_top10"] == 1].copy()
+    master["t"] = master["primaryTitle"].str.strip().str.lower()
+    origin_by_title = master.drop_duplicates("t").set_index("t")["domestic_region"]
+
+    rows = pd.read_csv(RAW_DATASETS["netflix_countries"], sep="\t", usecols=["week", "show_title"])
+    rows["week"] = pd.to_datetime(rows["week"])
+    rows["year"] = rows["week"].dt.year
+    region = rows["show_title"].str.strip().str.lower().map(origin_by_title)
+    rows["origen"] = np.where(region.isna(), "sin_origen", np.where(region.isin(["US", "GB"]), "anglo", "no_anglo"))
+
+    by_year = []
+    for year, d in rows.groupby("year"):
+        n = len(d)
+        n_an, n_na = int((d["origen"] == "anglo").sum()), int((d["origen"] == "no_anglo").sum())
+        n_unk = n - n_an - n_na
+        by_year.append({
+            "year": int(year), "weeks": int(d["week"].nunique()), "first_week": d["week"].min().date().isoformat(),
+            "last_week": d["week"].max().date().isoformat(), "slots": n, "anglo": n_an, "no_anglo": n_na,
+            "sin_origen": n_unk,
+            "pct_no_anglo_con_origen": round(100.0 * n_na / max(1, n_an + n_na), 1),
+            "pct_no_anglo_sobre_total": round(100.0 * n_na / max(1, n), 1),
+            "pct_sin_origen": round(100.0 * n_unk / max(1, n), 1),
+        })
+    return {
+        "first_week": rows["week"].min().date().isoformat(),
+        "last_week": rows["week"].max().date().isoformat(),
+        "total_slots": int(len(rows)),
+        "by_year": by_year,
+    }
 
 def analyze_historical_trends() -> pd.DataFrame:
     """
@@ -139,6 +180,28 @@ distribución internacional, no de audiencia.
    ({'el contenido no anglo ya supera al anglo' if na_10_last > an_10_last else 'el contenido anglo sigue adelante'}).
 3. **Cautela:** es una asociación temporal, no un efecto causal. Parte del aumento puede deberse a que IMDb registra
    más títulos alternativos en obras recientes, y el Top 10 de Netflix solo existe desde 2021.
+"""
+
+    slots = weekly_slots_by_origin()
+    report_md += f"""
+### Lugares semanales en los Top 10 por país (apariciones), no títulos distintos
+Fuente: `data/netflix_top10_countries.tsv`, {slots['total_slots']:,} lugares (un título en el ranking de un país en una
+semana), de **{slots['first_week']}** a **{slots['last_week']}** (fecha de corte: último dato publicado del Top 10
+semanal que usamos). 2021 cubre solo desde julio y 2023 solo hasta octubre, así que comparamos porcentajes, no totales.
+
+| Año | Semanas | Lugares | No anglo | Anglo (US/GB) | Sin origen | % no anglo (sobre los que tienen origen) | % no anglo (sobre todos los lugares) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+"""
+    for y in slots["by_year"]:
+        report_md += (
+            f"| {y['year']} | {y['weeks']} | {y['slots']:,} | {y['no_anglo']:,} | {y['anglo']:,} | {y['sin_origen']:,} | "
+            f"**{y['pct_no_anglo_con_origen']}%** | {y['pct_no_anglo_sobre_total']}% |\n"
+        )
+    report_md += """
+**Cómo leerlo:** esto mide cuánto del espacio de los rankings por país ocupa el contenido no anglo. Es otra cosa que
+los 1.547 vs. 1.121 títulos distintos de la tabla de eras: allí cada título cuenta una vez; acá cuenta una vez por
+país y por semana. "Sin origen" son lugares de títulos que no cruzan con el catálogo maestro (menos de 100 votos
+en IMDb o nombres que no coinciden); no entran en la primera columna de porcentaje.
 """
     report_file = REPORTS_DIR / "historical_trends_report.md"
     report_file.write_text(report_md, encoding="utf-8")

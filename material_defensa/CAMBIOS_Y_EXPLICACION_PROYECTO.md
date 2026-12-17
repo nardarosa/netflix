@@ -4,6 +4,9 @@ Registro de auditoría y guía de estudio de todo lo que se hizo en esta etapa d
 salen de `output/reports/` (versión actual en disco) y, para el "antes", de la versión del último commit
 (`a6a2ae6`). Nada de esto está commiteado todavía.
 
+> **Aviso.** Este archivo conserva la historia de la primera ronda (secciones 1 a 6). La **sección 7** documenta la
+> segunda ronda y corrige varias cifras de la primera: lo marcado "(primera ronda, descartado)" ya no vale.
+
 ---
 
 ## 1. Resumen ejecutivo
@@ -36,10 +39,11 @@ salen de `output/reports/` (versión actual en disco) y, para el "antes", de la 
   **exactamente** el mismo JSON.
 * **Determinismo del ML:** dos cargas del corpus dan el mismo hash (35.967 filas); re-entrenar dio las mismas
   métricas.
-* **Resultado principal del recomendador (nicho, comparación justa):** híbrido **14,4 %** de Recall@10 contra
-  **6,4 %** de popularidad (**2,25 veces**), diferencia +8,0 p.p., **IC 95 % [+2,8; +13,2] p.p.** En catálogo
-  completo el híbrido da **13,6 %**.
-* **Ranking de países:** Corea del Sur #1 (puntaje 76,4), Spearman 0,693 contra la realidad de test.
+* **Resultado del recomendador (primera ronda, descartado; ver sección 7):** se había comparado contra la popularidad por
+  votos de IMDb (6,4 %) y se decía "2,25 veces". Con la popularidad de la clase (usuarios de MovieLens) el híbrido
+  **empata** en el nicho (14,4 % vs. 15,2 %).
+* **Ranking de países:** Corea del Sur #1 (puntaje 76,4), Spearman 0,693 (probabilidad predicha vs. realidad de test; el
+  puntaje final vs. realidad es 0,614, ver sección 7).
 
 ---
 
@@ -107,6 +111,8 @@ así que se trabajó sobre los parquets existentes, como pedía la regla.
 ### Métricas antes vs. después
 
 "Antes" = versión commiteada en `a6a2ae6`. "Después" = archivos actuales.
+
+> **Primera ronda.** En estas tablas "popularidad" es la popularidad por votos de IMDb. Con la definición de la clase (usuarios de MovieLens) los resultados cambian: ver sección 7.
 
 **Recomendador (`recommender_metrics.json`)**
 
@@ -292,7 +298,7 @@ corridas dieron el mismo JSON, así que **14,4 % es el valor estable**.
 
 | Decisión | De dónde viene | Explicación |
 | :--- | :--- | :--- |
-| Reportar nicho y catálogo completo por separado | Problema técnico + pptx ("demostrar que recomienda mejor que lo más popular") | Los objetivos ocultos se eligieron con < 350k votos. En catálogo completo la popularidad recomienda los 26 títulos con >= 350k votos, que nunca son el objetivo: sale 0,8 % por construcción. Ese "16 veces mejor" es injusto. En el nicho, los 4 modelos eligen entre los mismos 1.750 títulos: ahí la diferencia (2,25 veces) sí se puede defender. |
+| Reportar nicho y catálogo completo por separado | Problema técnico + pptx ("demostrar que recomienda mejor que lo más popular") | Los objetivos ocultos se eligieron con < 350k votos. En catálogo completo la popularidad recomienda los 26 títulos con >= 350k votos, que nunca son el objetivo: sale 0,8 % por construcción. Ese "16 veces mejor" es injusto. En el nicho, los 4 modelos eligen entre los mismos 1.750 títulos: ahí la diferencia (2,25 veces) sí se podía defender. **(Primera ronda, descartado: era contra la popularidad por votos de IMDb; ver sección 7.)** |
 | Aclarar "250 sesiones de 160 usuarios" | Transparencia | El 154 que se esperaba salía de las primeras 250 filas crudas, no de las 250 sesiones válidas que se evalúan. |
 | Bootstrap pareado | Rigor | Con 250 sesiones el resultado tiene ruido. El IC dice si la mejora podría ser casualidad: [+2,8; +13,2] no incluye el cero. |
 | Quitar `has_distinct_orig_title` | Fuga de datos | Indica si el título tiene otro nombre en otro idioma. Eso se registra **después** de distribuir la obra: le da al modelo información del futuro. |
@@ -362,15 +368,16 @@ ROC-AUC. Un modelo al azar saca una PR-AUC igual a la prevalencia. *Defensa:* "N
 veces lo que sacaría el azar."
 
 **Spearman.** Correlación entre dos rankings (de −1 a 1). *Defensa:* "El ranking de países que predice el modelo
-se parece al que realmente pasó en test: 0,693."
+se parece al que realmente pasó en test: 0,693 (probabilidad predicha); el puntaje final da 0,614."
 
 **MAP.** Promedio, entre usuarios, de la precisión en cada posición donde aparece el acierto. Resume toda la curva
-precisión-recall del recomendador, no solo el top 10. *Defensa:* "El híbrido saca 0,0687, contra 0,0104 de la
-popularidad (Figura 9)."
+precisión-recall del recomendador, no solo el top 10. *Defensa (segunda ronda):* "El híbrido saca 0,0687, contra 0,0265
+de la popularidad de MovieLens (Figura 9); la de votos de IMDb (0,0104) queda solo como referencia."
 
 **IC (intervalo de confianza).** Rango donde probablemente está el valor real. Lo calculamos con bootstrap pareado:
 remuestreamos las 250 sesiones 5.000 veces y miramos la diferencia en cada remuestreo. *Defensa:* "La mejora sobre
-popularidad está entre +2,8 y +13,2 puntos con 95 % de confianza; no incluye el cero."
+popularidad por votos de IMDb (primera ronda, referencia) está entre +2,8 y +13,2 puntos con 95 % de confianza. Contra
+la popularidad de MovieLens: en el nicho, de −6,8 a +5,2 (incluye el cero: empate); en catálogo completo, de +3,2 a +13,6."
 
 **Asociación ajustada por covariables pre-estreno vs. causalidad.** Comparamos títulos parecidos en todo lo que se
 sabe antes del estreno (país, género, lustro, formato, duración, reputación del director), con y sin localización
@@ -394,3 +401,103 @@ aprendido decide el orden y al final diversificamos."
 (`output/cache/`) guarda modelos ya calculados para que la app arranque rápido; se invalida sola cuando cambia un
 parquet del que depende. *Defensa:* "Verificamos que regenerar todo desde MovieLens da exactamente los mismos
 números en dos corridas."
+
+---
+
+## 7. Segunda ronda: auditoría técnica y correcciones
+
+Esta sección agrega los cambios de la segunda ronda. Las secciones 1 a 6 conservan la historia de la primera ronda;
+**todo lo que ahí figure como "popularidad 6,4 %", "2,25 veces" o "Spearman 0,693 del ranking" quedó superado por esta
+sección** y está marcado así donde aparece. Los números salen de `RESUMEN_NUMEROS_VERIFICADOS.md` y de
+`output/reports/`. Nada está commiteado. Tests: **11/11 OK**.
+
+### 7.1 Por qué se hizo y qué se encontró
+
+1. **La definición de popularidad era otra.** En la primera ronda "popularidad" era el ranking por votos de IMDb. La
+   definición de la clase es otra: cuántos usuarios de MovieLens calificaron cada película. Con esa definición, en el
+   segmento de nicho el híbrido **no gana** (empata) y el "2,25 veces" **se elimina**. La popularidad por votos de IMDb
+   (6,4 %) queda solo como referencia histórica.
+2. **Faltaba la era DVD en la tabla de `HALLAZGOS_Y_DECISION.md`, no en el código.** `config.py` ya tenía `DVD_Era
+   (1997-2009)` y `historical_trends_report.md` ya la mostraba (12.780 títulos anglo y 17.439 no anglo). La tabla que
+   escribimos a mano saltaba de VHS a streaming temprano. Se agregó la fila.
+3. **La métrica de Colombia mezclaba series con películas.** "51,9 M h por USD 1 M" dividía todas las horas del
+   Top 10 (99,2 % de series) por el costo mediano de 12 películas; en el Top 10 había solo 2 películas. Se descartó.
+4. **El cruce Top 10 - catálogo por nombre tiene homónimos** (*Dahmer* 2022 vs. la película de 2002; *Café con aroma de
+   mujer* vs. la serie de 1993). Se midió: no cambia la conclusión (Corea sigue #1).
+5. **Un título de figura y una línea del simulador decían más de lo que los datos permiten.** La Figura 9 decía
+   "multiplica por 2,6x frente a Popularidad"; el simulador mostraba "mejor retorno: Rumania", que salía de ordenar
+   solo por costo. Ambos se corrigieron.
+6. **Faltaban fecha de corte y la distinción entre títulos y lugares semanales** en la tendencia del contenido no anglo.
+
+### 7.2 Archivo por archivo
+
+| Archivo | Estado | Qué cambió | Por qué |
+| :--- | :---: | :--- | :--- |
+| `requirements.txt` | Modificado | `scikit-learn==1.7.0` | Versión fija, la usada en las corridas y en los tests. |
+| `.gitignore` y `git rm --cached output/parquet/movielens_eval_sessions.parquet` | Modificado | Las sesiones por usuario salen de git; el archivo **sigue en disco**. | Es historial a nivel de usuario. Quien clone debe correr `python src/rebuild_directors_countries_and_cf.py --cf-only`. `movielens_cf_embeddings.parquet` (un vector por película) sigue en git. |
+| `src/rebuild_directors_countries_and_cf.py` | Modificado | Genera `movielens_item_popularity.parquet` y `movielens_usage.json`. | Baseline de popularidad de la clase y medición del uso de MovieLens. |
+| `src/ml_popularity.py` | Nuevo | Carga la popularidad de MovieLens. | Un solo lugar para evaluación, ML y Figura 9. |
+| `src/evaluate_recommender.py` | Modificado | `Baseline_Popularidad` = MovieLens; IMDb queda como `Baseline_Popularidad_IMDb`; bootstrap contra ambas. | Definición correcta sin esconder el resultado anterior. |
+| `src/investment_ml_model.py` | Modificado | Bloque del recomendador con popularidad MovieLens; se eliminó la lista `recommended_hubs_for_project` y se agregó `country_input: false`. | La lista solo ordenaba por costo (siempre salía Rumania). |
+| `src/swd_ml_figures.py` y `output/figures/9_curva_pr_auc_recomendador_usuarios.png` | Modificado | Nuevo título de la Figura 9: "El híbrido gana en el Top-10 (2,6x la popularidad), pero esta lo alcanza en listas largas". | El título anterior ("multiplica por 2,6x frente a Popularidad") no se sostenía: en Recall@100 la popularidad gana. |
+| `web/js/app.js`, `web/js/ui_helpers.js`, `web/index.html` | Modificado | Caja de benchmark con ambos escenarios y bootstrap; simulador sin la línea de hubs y con la nota "no recibe el país"; eficiencia "n/d" cuando no hay muestra. | Coherencia con los números nuevos. |
+| `src/top10_validation.py` | Nuevo | Audita homónimos del Top 10 y genera `top10_homonyms_audit.md/.json`. | Medir el error del cruce por nombre. |
+| `src/audit_budgets_and_bias.py`, `src/business_service.py` | Modificado | Eficiencia película contra película, con `n` y bandera de validez; la app muestra "n/d" si no hay muestra. | Reemplaza la métrica que mezclaba series con películas. |
+| `src/stage3_history_trends.py` | Modificado | Sección "lugares semanales por país", por año y con la fecha de corte. | Separar títulos distintos de lugares semanales. |
+| `tests/test_netflix_system.py` | Modificado | Test 04: el híbrido debe ganar a géneros, a contenido + grafo y a la popularidad por votos de IMDb; contra la popularidad de MovieLens se exige que gane solo en catálogo completo y que en el nicho se reporte con su IC. Test 11: ya no existe `recommended_hubs_for_project`. | Cambios intencionales; el resultado "empate" no debía romper el test. |
+| `output/reports/*` y `output/parquet/*` | Regenerados | `recommender_metrics.json`, `recommender_evaluation.md`, `investment_ml_metrics.json` (solo cambió el bloque del recomendador), `financial_and_bias_audit.md`, `country_financials_and_bias.parquet`, `historical_trends_report.md`, `top10_homonyms_audit.*`, `movielens_usage.json`, `movielens_item_popularity.parquet`. | Salidas de lo anterior. |
+| `HALLAZGOS_Y_DECISION.md`, `DATOS.md`, `README.md`, esta guía y `GUION_PRESENTACION_25MIN.md` | Modificado | Actualizados con los números de esta ronda. | Que la documentación no contradiga los reportes. |
+
+### 7.3 Antes vs. después (números exactos)
+
+"Antes" = estado al cierre de la primera ronda (commit `83eec84`).
+
+| Tema | Antes | Después |
+| :--- | :--- | :--- |
+| Popularidad usada como baseline | votos de IMDb | usuarios de MovieLens que calificaron (IMDb como referencia) |
+| Nicho (< 350k votos), Recall@10 | híbrido 14,4 % vs. popularidad 6,4 % (IMDb) | popularidad MovieLens **15,2 %** (38/250) vs. híbrido **14,4 %** (36/250): **empate**, −0,8 p.p., IC [−6,8; +5,2] |
+| Catálogo completo, Recall@10 | híbrido 13,6 % vs. 0,8 % (IMDb) | popularidad MovieLens **5,2 %** (13/250) vs. híbrido **13,6 %** (34/250): +8,4 p.p., IC [+3,2; +13,6] |
+| Recall@100 | híbrido 33,6 % vs. 37,2 % (IMDb) | popularidad MovieLens **50,0 %** vs. híbrido **33,6 %**: la popularidad gana |
+| Recall@50 | híbrido 28,8 % vs. 13,6 % (IMDb) | popularidad MovieLens 32,4 % vs. híbrido 28,8 % |
+| MAP (Figura 9) | híbrido 0,0687 vs. 0,0104 (IMDb) | híbrido **0,0687** vs. popularidad MovieLens **0,0265** |
+| Cobertura del catálogo | híbrido 35,0 % vs. 0,8 % | híbrido 34,97 % (nicho) y 35,02 % (completo) vs. 0,8 % |
+| Híbrido vs. contenido + grafo (nicho) | +7,2 p.p. | +7,2 p.p., IC [+3,6; +11,2] (sin cambios) |
+| Uso de MovieLens | no medido | todo `ml-latest-small` (100.836 calificaciones, 610 usuarios, 9.724 películas); solo el **8,11 %** (8.176 calificaciones, 517 usuarios, 1.833 películas) cae en el catálogo internacional; `ml-latest` completo **no se descargó** |
+| Era DVD (1997-2009) | no estaba en la tabla de `HALLAZGOS` (estaba en el reporte) | 12.780 títulos anglo, 17.439 no anglo; no anglo: mediana 8 regiones, 69,83 % con >= 5, 592 / 131 títulos en el Top 10 |
+| Contenido no anglo en el Top 10 semanal | sin medir | lugares semanales (corte **2023-10-22**): **30,0 %** (2021), **34,8 %** (2022), **37,4 %** (2023), sobre lugares con origen conocido; 25,2 % / 29,3 % / 30,6 % sobre todos los lugares |
+| Colombia, horas por USD 1 M | 51,88 (descartado) | no calculable: 99,2 % de horas de series, 2 películas en el Top 10, 12 presupuestos |
+| Países con eficiencia válida | 57 con valor | **13 de 57** (>= 10 películas en el Top 10 y >= 10 presupuestos); "n/d" en el resto |
+| Homónimos del Top 10 (horas mal asignadas con seguridad) | sin medir | **0,79 %** en el alcance de hubs, **2,65 %** sin EE. UU., **5,89 %** en todo el catálogo cruzado; Corea sigue #1 (9.662,3 M pasa a 9.652,4 M) |
+| Corea vs. otros países | "el único país grande que supera el promedio" | el que **más supera el promedio en las dos cosas a la vez** (+0,37 y +5,95; 9.662 M horas); también lo superan Japón, Francia, Dinamarca, Argentina y Bélgica |
+| Spearman del ranking de países | 0,693 | **0,693** (probabilidad predicha vs. realidad) y **0,614** (puntaje final vs. realidad) |
+| Correlación idiomas-regiones | no informada | **0,887** (casi circular: ambos datos salen de `title.akas`) |
+| Variable principal de M1 / M2 | "historial del equipo" | M1: **duración**; M2: **exportación previa del director y del elenco** |
+| Validación cruzada | "mejor en los 5 folds" | se guarda solo promedio y desvío: "el mejor **en promedio**" |
+| Simulador | línea "mejor retorno: Rumania" | sin esa línea; nota visible "no recibe el país" |
+| Tests | 11/11 OK | 11/11 OK |
+
+### 7.4 Pendiente (necesita datos externos o descargas grandes)
+
+* **`ml-latest` completo** (cientos de MB): daría más sesiones y menos incertidumbre; podría cambiar el empate con la
+  popularidad. No se descargó.
+* **Archivos `.tsv.gz` de IMDb:** hacen falta para reconstruir la tabla maestra y corregir los homónimos de raíz (hoy
+  solo se miden).
+* `node` no está instalado: los archivos JS no se validaron con `node --check`.
+
+### 7.5 Glosario breve (lenguaje simple)
+
+* **Popularidad (de la clase).** Recomendar siempre las películas que más usuarios de MovieLens calificaron. Es un rival
+  difícil porque en datos chicos lo popular acierta mucho.
+* **Empate estadístico.** La diferencia (−0,8 puntos) es menor que el ruido de medir con 250 sesiones: el intervalo va de
+  −6,8 a +5,2 e incluye el cero.
+* **Cobertura.** Qué parte del catálogo llega a recomendarse alguna vez. El híbrido recomienda el 35 %; la popularidad
+  siempre repite las mismas películas (0,8 %).
+* **Lugares semanales.** Cada vez que un título aparece en el Top 10 de un país en una semana. No es lo mismo que contar
+  títulos distintos.
+* **Homónimo.** Dos obras con el mismo nombre (una serie de 2022 y una película de 2002). Al unir por nombre, el Top 10
+  de una puede quedar pegado a la otra.
+* **Película contra película.** Comparar horas y costo solo de películas, porque las series no tienen presupuesto público.
+* **Spearman 0,693 vs. 0,614.** El primero compara la probabilidad que predice el modelo con lo que pasó; el segundo, el
+  puntaje final del ranking (que además suma costo, usuarios de internet y ajuste por el sesgo de IMDb).
+* **"El mejor en promedio".** Guardamos el promedio y el desvío de la validación cruzada, no cada partición; por eso no
+  se puede decir que ganó en las cinco.

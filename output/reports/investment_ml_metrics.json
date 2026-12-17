@@ -4028,10 +4028,10 @@
         "recall_at_100_pct": 20.4
       },
       "Baseline_Popularidad": {
-        "map_pr_auc": 0.01037,
-        "recall_at_10_pct": 0.8,
-        "recall_at_50_pct": 13.6,
-        "recall_at_100_pct": 37.2
+        "map_pr_auc": 0.02652,
+        "recall_at_10_pct": 5.2,
+        "recall_at_50_pct": 32.4,
+        "recall_at_100_pct": 50.0
       },
       "Baseline_Solo_Generos": {
         "map_pr_auc": 0.02137,

@@ -18,14 +18,15 @@ Todos los números de los documentos salen de `output/reports/*.json` y `output/
 | Limpieza y tabla maestra | `src/stage2_eda_cleaning.py`, `src/rebuild_directors_countries_and_cf.py`, `src/fetch_empirical_budgets.py` | Joins 1:1 por `tconst`, país de origen verificado, rating bayesiano, presupuestos reales en USD 2024 |
 | Tendencias | `src/stage3_history_trends.py`, `src/localization_and_genre_analytics.py`, `src/audit_budgets_and_bias.py` | Evolución por era, asociación localización-alcance, costos y sesgo de cobertura |
 | Decisión por país | `src/stage4_hubs_decision.py`, `src/investment_ml_model.py` | Matriz de hubs y modelos ML de éxito e internacionalización |
-| Recomendador | `src/stage5_recommender.py`, `src/actor_graph.py`, `src/evaluate_recommender.py` | Híbrido contenido + filtrado colaborativo + grafo de actores + LambdaMART, evaluado contra popularidad |
+| Recomendador | `src/stage5_recommender.py`, `src/actor_graph.py`, `src/evaluate_recommender.py`, `src/ml_popularity.py` | Híbrido contenido + filtrado colaborativo + grafo de actores + LambdaMART, evaluado contra la popularidad de MovieLens (usuarios que calificaron cada película) y, como referencia, la popularidad por votos de IMDb |
+| Auditoría | `src/top10_validation.py` | Mide los homónimos del cruce Top 10 - catálogo (`top10_homonyms_audit.md`) |
 | App | `server.py`, `run_app.py`, `web/` | FastAPI + frontend: catálogo, recomendaciones, ranking de países y simulador de proyectos |
 | Tests | `tests/test_netflix_system.py` | 11 tests de integridad de datos, métricas y app |
 
 ## Cómo correrlo
 
 ```bash
-pip install -r requirements.txt
+pip install -r requirements.txt        # fija scikit-learn==1.7.0
 python run_app.py                      # app en http://127.0.0.1:8000
 python -m unittest discover -s tests -v
 ```
@@ -39,5 +40,17 @@ python src/investment_ml_model.py      # modelos ML -> output/reports/investment
 python src/stage1_ingestion.py --profile-only   # perfil de memoria -> output/reports/mem_profile_report.json
 python main.py --all                   # pipeline completo (requiere los .tsv.gz de IMDb y MovieLens en data/)
 ```
+
+**Reproducibilidad y git.** `output/parquet/movielens_eval_sessions.parquet` (historial por usuario de MovieLens) **salió de git**
+(`git rm --cached`, está en `.gitignore`) y sigue en el disco local. Después de clonar hay que descargar
+`ml-latest-small` en `data/movielens/` y correr `python src/rebuild_directors_countries_and_cf.py --cf-only` para
+recrearlo. Se usa todo `ml-latest-small`, pero solo el 8,11 % de sus calificaciones cae en el catálogo internacional;
+`ml-latest` completo no se descargó por su tamaño.
+
+**Resultado principal del recomendador (250 sesiones, 160 usuarios).** En el segmento de nicho (< 350k votos) el híbrido
+y la popularidad de MovieLens **empatan** en Recall@10 (14,4 % vs. 15,2 %; −0,8 p.p., IC 95 % −6,8 a +5,2). En el catálogo
+completo el híbrido gana (13,6 % vs. 5,2 %; +8,4 p.p., IC +3,2 a +13,6), pero en Recall@100 la popularidad gana (50,0 % vs.
+33,6 %). La ventaja del híbrido es la cobertura (35 % del catálogo vs. 0,8 %) y superar a solo géneros y a contenido +
+grafo. Detalle en `HALLAZGOS_Y_DECISION.md` y `output/reports/recommender_evaluation.md`.
 
 Para usar la API de TMDB en vivo, copiar `.env.example` a `.env` y completar la clave (opcional).

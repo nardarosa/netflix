@@ -534,7 +534,7 @@ function renderMLRecommenderAndSimulator(ml) {
     const T = window.SWD_DARK_THEME;
     // Barras horizontales ordenadas: foco exclusivo en LambdaMART (#38BDF8), baselines en gris neutro (#475569)
     const namesMap = [
-      ["Baseline_Popularidad", "Popularidad Global", T.contextLight],
+      ["Baseline_Popularidad", "Popularidad MovieLens", T.contextLight],
       ["Baseline_Solo_Generos", "Solo Géneros", T.contextLight],
       ["Solo_Contenido_y_Grafo", "Contenido + Grafo 2-Hop", T.contextLight],
       ["Hibrido_NLP_Grafo_v5", "Híbrido v14 (LambdaMART)", T.accent]
@@ -612,12 +612,6 @@ function initLiveMLProjectSimulator() {
       const pred = await res.json();
       if (!pred || pred.error) return;
 
-      const hubsHtml = (pred.recommended_hubs_for_project || []).slice(0, 4).map(h => `
-        <span style="background:#1c1c1c; border:1px solid rgba(255,255,255,0.08); padding:3px 8px; border-radius:4px; font-size:11px;">
-          <strong>${h.pais}</strong>: ~${h.exitos_internacionales_esperados_por_20m} hits esp. / USD 20M
-        </span>
-      `).join(" ");
-
       const shapHtml = (pred.treeshap_local_drivers || []).slice(0, 5).map(s => {
         const pos = s.shap_logodds >= 0;
         const barCol = pos ? "#38BDF8" : "#F59E0B";
@@ -642,7 +636,7 @@ function initLiveMLProjectSimulator() {
           </div>
           <div style="font-size:11.5px; color:#f59e0b; font-weight:700; margin-bottom:8px;">Dictamen ML: ${pred.verdict}</div>
           ${shapHtml ? `<div style="border-top:1px solid rgba(255,255,255,0.07); padding-top:8px; margin-bottom:8px;"><div style="font-size:10px; color:#94a3b8; text-transform:uppercase; margin-bottom:5px;">Explicabilidad Local TreeSHAP (Log-Odds):</div>${shapHtml}</div>` : ""}
-          <div style="font-size:11px; color:#94a3b8; display:flex; flex-wrap:wrap; gap:6px; align-items:center;">Mejor retorno por USD 20M: ${hubsHtml}</div>
+          <div style="font-size:10.5px; color:#94a3b8; border-top:1px solid rgba(255,255,255,0.07); padding-top:8px;">Este simulador <strong>no recibe el país</strong>: solo compara perfiles de proyecto y de equipo entre sí. Para decidir dónde invertir, usá el ranking de países.</div>
         </div>
       `;
     } catch (err) {

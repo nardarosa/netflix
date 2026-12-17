@@ -307,7 +307,7 @@
               <select id="map-metric-select" class="netflix-select">
                 <option value="potential_score">Índice de Potencial (0-100)</option>
                 <option value="bias_adjusted_score">Potencial Ajustado s/Sesgo</option>
-                <option value="eficiencia_horas_por_usd_m">Eficiencia (Horas / USD 1M)</option>
+                <option value="eficiencia_horas_por_usd_m">Eficiencia películas (Horas / USD 1M; n/d si hay poca muestra)</option>
                 <option value="rating_bayesiano_medio">Nota Bayesiana</option>
                 <option value="promedio_regiones">Regiones de Exportación</option>
                 <option value="millones_horas_netflix">Horas en Netflix Top 10</option>
@@ -509,7 +509,7 @@
             <div style="background:#141414; border:1px solid rgba(255,255,255,0.08); border-radius:8px; padding:18px;">
               <h4 style="font-size:15px; font-weight:700; margin-bottom:4px;">Simulador Greenlight Ex-Ante (Country-Blind ML)</h4>
               <p style="font-size:11.5px; color:#8b949e; margin-bottom:12px;">
-                Configurá un proyecto antes de rodarlo (sin indicar país) para estimar sus probabilidades calibradas y los impulsores locales TreeSHAP:
+                Configurá un proyecto antes de rodarlo para estimar sus probabilidades calibradas y los factores que más pesan (TreeSHAP). <strong>El simulador no recibe el país</strong>: solo compara perfiles de proyecto y de equipo entre sí.
               </p>
               <div class="ml-sim-form-grid">
                 <div>

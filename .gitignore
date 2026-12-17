@@ -17,6 +17,8 @@ data/*.db-shm
 data/*.tsv.gz
 data/*.torrent
 data/movielens/
+# Historiales por usuario derivados de MovieLens (se regeneran con: python src/rebuild_directors_countries_and_cf.py --cf-only)
+output/parquet/movielens_eval_sessions.parquet
 
 # Intermediate 115MB aggregation file & fast local binary startup caches
 output/parquet/akas_aggregated.parquet

@@ -1,0 +1,18 @@
+{
+  "dataset": "MovieLens ml-latest-small",
+  "ratings_total": 100836,
+  "users_total": 610,
+  "movies_rated_total": 9724,
+  "movies_in_links_csv": 9742,
+  "movies_linked_to_international_catalog": 1833,
+  "ratings_on_international_catalog": 8176,
+  "pct_ratings_on_international_catalog": 8.11,
+  "users_with_ratings_on_international_catalog": 517,
+  "ratings_ge_3_5_on_international_catalog": 5938,
+  "users_with_4plus_liked_titles": 283,
+  "users_with_sessions": 267,
+  "sessions_total": 440,
+  "held_out_pairs_removed_from_training": 441,
+  "training_ratings_after_holdout": 7735,
+  "popularity_definition": "usuarios distintos de MovieLens que calificaron la película (calificaciones de entrenamiento)"
+}

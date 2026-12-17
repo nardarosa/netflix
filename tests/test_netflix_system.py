@@ -24,12 +24,13 @@ import unittest
 from pathlib import Path
 
 import duckdb
+import pandas as pd
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
-from config import BASE_DIR, DATA_DIR, OUTPUT_DIR, PARQUET_FILES, REPORTS_DIR, WEB_DIR
+from config import BASE_DIR, DATA_DIR, OUTPUT_DIR, PARQUET_DIR, PARQUET_FILES, REPORTS_DIR, WEB_DIR
 from src.session_store import SessionStore
 import server
 
@@ -107,7 +108,7 @@ class TestNetflixSystem(unittest.TestCase):
             self.assertEqual(store.get_or_create("sess_24")["signal_score"], 24.0)
 
     def test_04_movielens_collaborative_filtering_and_real_human_benchmark(self):
-        """Verifica el filtrado colaborativo MovieLens (64d) y que el híbrido supere a popularidad en la comparación justa."""
+        """Verifica el filtrado colaborativo MovieLens (64d), el baseline de popularidad de MovieLens y que el híbrido supere a los demás modelos con su IC reportado."""
         rec = server.recommender
         self.assertIsNotNone(rec.meta_tfidf)
         self.assertIsNotNone(rec.cf_matrix, "La matriz de Filtrado Colaborativo MovieLens debe estar cargada")
@@ -137,16 +138,32 @@ class TestNetflixSystem(unittest.TestCase):
         self.assertGreater(metrics["n_distinct_users"], 100)
         self.assertEqual(metrics["users_shared_with_lambdamart_training"], 0, "Evaluación y LambdaMART deben usar usuarios distintos")
 
-        # Comparación justa: todos los modelos rankean el mismo segmento (< 350k votos) del que salen los objetivos
+        # Baseline de popularidad = usuarios distintos de MovieLens que calificaron cada película (definición de la clase).
+        self.assertIn("Baseline_Popularidad_IMDb", metrics["scenarios"]["pool_nicho_menos_350k"])
+        pop_parquet = PARQUET_DIR / "movielens_item_popularity.parquet"
+        self.assertTrue(pop_parquet.exists())
+        pop_df = pd.read_parquet(pop_parquet)
+        self.assertTrue((pop_df["n_raters"] >= 1).all())
+
+        # Pool de nicho (< 350k votos): comparación justa en cuanto al segmento. El híbrido supera a los modelos de
+        # contenido, géneros y popularidad por votos de IMDb; contra la popularidad de MovieLens NO exigimos que gane
+        # (el resultado real puede ser un empate estadístico): solo que se reporte con su intervalo de confianza.
         fair = metrics["scenarios"]["pool_nicho_menos_350k"]
         hyb, cg = fair["Hibrido_NLP_Grafo_v5"], fair["Solo_Contenido_y_Grafo"]
-        pop, gen = fair["Baseline_Popularidad"], fair["Baseline_Solo_Generos"]
-        self.assertGreater(hyb["recall_at_k"], pop["recall_at_k"])
+        gen, pop_imdb = fair["Baseline_Solo_Generos"], fair["Baseline_Popularidad_IMDb"]
         self.assertGreater(hyb["recall_at_k"], cg["recall_at_k"])
         self.assertGreater(hyb["recall_at_k"], gen["recall_at_k"])
-        self.assertGreater(hyb["ndcg_at_k"], pop["ndcg_at_k"])
-        boot = metrics["paired_bootstrap_hybrid_vs_popularity"]["pool_nicho_menos_350k"]
-        self.assertGreater(boot["ci95_low_pp"], 0.0, "El IC 95% de la mejora del híbrido sobre popularidad debe excluir el cero")
+        self.assertGreater(hyb["recall_at_k"], pop_imdb["recall_at_k"])
+        boot_niche = metrics["paired_bootstrap_hybrid_vs_popularity"]["pool_nicho_menos_350k"]
+        for key in ("diff_recall_pp", "ci95_low_pp", "ci95_high_pp"):
+            self.assertIn(key, boot_niche)
+        self.assertLess(boot_niche["ci95_low_pp"], boot_niche["ci95_high_pp"])
+
+        # Catálogo completo: el híbrido supera a la popularidad de MovieLens con IC que excluye el cero
+        full = metrics["scenarios"]["catalogo_completo"]
+        self.assertGreater(full["Hibrido_NLP_Grafo_v5"]["recall_at_k"], full["Baseline_Popularidad"]["recall_at_k"])
+        boot_full = metrics["paired_bootstrap_hybrid_vs_popularity"]["catalogo_completo"]
+        self.assertGreater(boot_full["ci95_low_pp"], 0.0)
 
     def test_05_geopolitical_restrictions_cost_parity_and_portfolio(self):
         """Verifica que China (CN) sea Mercado Restringido excluido de CAPEX y mercados maduros no figuren como Low-Cost."""
@@ -317,7 +334,8 @@ class TestNetflixSystem(unittest.TestCase):
             "La probabilidad conjunta no puede superar min(P(Éxito), P(Internacional))",
         )
         self.assertGreater(len(live_pred.get("treeshap_local_drivers", [])), 0)
-        self.assertEqual(len(live_pred.get("recommended_hubs_for_project", [])), 5)
+        self.assertNotIn("recommended_hubs_for_project", live_pred, "El simulador no recibe país: no debe sugerir hubs")
+        self.assertFalse(live_pred.get("country_input"))
 
 
 if __name__ == "__main__":

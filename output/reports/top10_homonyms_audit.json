@@ -1,0 +1,370 @@
+{
+  "cutoff_last_week": "2023-10-22",
+  "scopes": {
+    "todo_el_catalogo_cruzado": {
+      "titles": 4471,
+      "hours_m": 78454.5,
+      "tipo_no_coincide": {
+        "titles": 61,
+        "pct_titles": 1.36,
+        "hours_m": 4519.3,
+        "pct_hours": 5.76
+      },
+      "estreno_posterior_al_top10": {
+        "titles": 29,
+        "pct_titles": 0.65,
+        "hours_m": 107.0,
+        "pct_hours": 0.14
+      },
+      "mal_asignado_seguro": {
+        "titles": 89,
+        "pct_titles": 1.99,
+        "hours_m": 4618.3,
+        "pct_hours": 5.89
+      },
+      "sospechoso_total": {
+        "titles": 1695,
+        "pct_titles": 37.91,
+        "hours_m": 7763.3,
+        "pct_hours": 9.9
+      }
+    },
+    "sin_EEUU": {
+      "titles": 2113,
+      "hours_m": 33682.7,
+      "tipo_no_coincide": {
+        "titles": 22,
+        "pct_titles": 1.04,
+        "hours_m": 859.5,
+        "pct_hours": 2.55
+      },
+      "estreno_posterior_al_top10": {
+        "titles": 19,
+        "pct_titles": 0.9,
+        "hours_m": 41.2,
+        "pct_hours": 0.12
+      },
+      "mal_asignado_seguro": {
+        "titles": 40,
+        "pct_titles": 1.89,
+        "hours_m": 892.7,
+        "pct_hours": 2.65
+      },
+      "sospechoso_total": {
+        "titles": 428,
+        "pct_titles": 20.26,
+        "hours_m": 2079.1,
+        "pct_hours": 6.17
+      }
+    },
+    "alcance_hubs_sin_EEUU_desde_2015": {
+      "titles": 1763,
+      "hours_m": 31306.6,
+      "tipo_no_coincide": {
+        "titles": 9,
+        "pct_titles": 0.51,
+        "hours_m": 212.7,
+        "pct_hours": 0.68
+      },
+      "estreno_posterior_al_top10": {
+        "titles": 19,
+        "pct_titles": 1.08,
+        "hours_m": 41.2,
+        "pct_hours": 0.13
+      },
+      "mal_asignado_seguro": {
+        "titles": 27,
+        "pct_titles": 1.53,
+        "hours_m": 245.9,
+        "pct_hours": 0.79
+      },
+      "sospechoso_total": {
+        "titles": 123,
+        "pct_titles": 6.98,
+        "hours_m": 285.1,
+        "pct_hours": 0.91
+      }
+    }
+  },
+  "ranking_horas_hubs": {
+    "con_todo": [
+      {
+        "pais": "KR",
+        "hours_m": 9662.3,
+        "titles": 213
+      },
+      {
+        "pais": "GB",
+        "hours_m": 3969.7,
+        "titles": 101
+      },
+      {
+        "pais": "ES",
+        "hours_m": 3961.9,
+        "titles": 65
+      },
+      {
+        "pais": "CO",
+        "hours_m": 1545.0,
+        "titles": 10
+      },
+      {
+        "pais": "DE",
+        "hours_m": 1430.1,
+        "titles": 86
+      },
+      {
+        "pais": "FR",
+        "hours_m": 1191.6,
+        "titles": 102
+      },
+      {
+        "pais": "BR",
+        "hours_m": 1059.0,
+        "titles": 35
+      },
+      {
+        "pais": "IN",
+        "hours_m": 994.9,
+        "titles": 257
+      }
+    ],
+    "sin_mal_asignados_seguros": [
+      {
+        "pais": "KR",
+        "hours_m": 9652.4,
+        "titles": 212
+      },
+      {
+        "pais": "ES",
+        "hours_m": 3961.9,
+        "titles": 65
+      },
+      {
+        "pais": "GB",
+        "hours_m": 3877.9,
+        "titles": 99
+      },
+      {
+        "pais": "CO",
+        "hours_m": 1545.0,
+        "titles": 10
+      },
+      {
+        "pais": "DE",
+        "hours_m": 1430.1,
+        "titles": 86
+      },
+      {
+        "pais": "FR",
+        "hours_m": 1183.6,
+        "titles": 97
+      },
+      {
+        "pais": "BR",
+        "hours_m": 1059.0,
+        "titles": 35
+      },
+      {
+        "pais": "IN",
+        "hours_m": 961.6,
+        "titles": 253
+      }
+    ],
+    "sin_sospechosos": [
+      {
+        "pais": "KR",
+        "hours_m": 9652.4,
+        "titles": 207
+      },
+      {
+        "pais": "ES",
+        "hours_m": 3961.9,
+        "titles": 63
+      },
+      {
+        "pais": "GB",
+        "hours_m": 3877.9,
+        "titles": 97
+      },
+      {
+        "pais": "CO",
+        "hours_m": 1545.0,
+        "titles": 10
+      },
+      {
+        "pais": "DE",
+        "hours_m": 1428.2,
+        "titles": 80
+      },
+      {
+        "pais": "FR",
+        "hours_m": 1172.3,
+        "titles": 78
+      },
+      {
+        "pais": "BR",
+        "hours_m": 1059.0,
+        "titles": 35
+      },
+      {
+        "pais": "IN",
+        "hours_m": 961.6,
+        "titles": 244
+      }
+    ]
+  },
+  "por_pais_alcance_hubs": [
+    {
+      "pais": "KR",
+      "hours_m": 9662.3,
+      "pct_hours_mal_asignado_seguro": 0.1,
+      "pct_hours_sospechoso": 0.1
+    },
+    {
+      "pais": "GB",
+      "hours_m": 3969.7,
+      "pct_hours_mal_asignado_seguro": 2.31,
+      "pct_hours_sospechoso": 2.31
+    },
+    {
+      "pais": "ES",
+      "hours_m": 3961.9,
+      "pct_hours_mal_asignado_seguro": 0.0,
+      "pct_hours_sospechoso": 0.0
+    },
+    {
+      "pais": "CO",
+      "hours_m": 1545.0,
+      "pct_hours_mal_asignado_seguro": 0.0,
+      "pct_hours_sospechoso": 0.0
+    },
+    {
+      "pais": "DE",
+      "hours_m": 1430.1,
+      "pct_hours_mal_asignado_seguro": 0.0,
+      "pct_hours_sospechoso": 0.13
+    },
+    {
+      "pais": "FR",
+      "hours_m": 1191.6,
+      "pct_hours_mal_asignado_seguro": 0.67,
+      "pct_hours_sospechoso": 1.62
+    },
+    {
+      "pais": "BR",
+      "hours_m": 1059.0,
+      "pct_hours_mal_asignado_seguro": 0.0,
+      "pct_hours_sospechoso": 0.0
+    },
+    {
+      "pais": "IN",
+      "hours_m": 994.9,
+      "pct_hours_mal_asignado_seguro": 3.34,
+      "pct_hours_sospechoso": 3.34
+    },
+    {
+      "pais": "MX",
+      "hours_m": 952.4,
+      "pct_hours_mal_asignado_seguro": 0.0,
+      "pct_hours_sospechoso": 0.63
+    },
+    {
+      "pais": "TR",
+      "hours_m": 907.1,
+      "pct_hours_mal_asignado_seguro": 3.49,
+      "pct_hours_sospechoso": 3.49
+    },
+    {
+      "pais": "PL",
+      "hours_m": 853.8,
+      "pct_hours_mal_asignado_seguro": 0.0,
+      "pct_hours_sospechoso": 0.0
+    },
+    {
+      "pais": "JP",
+      "hours_m": 760.6,
+      "pct_hours_mal_asignado_seguro": 7.57,
+      "pct_hours_sospechoso": 7.57
+    }
+  ],
+  "ejemplos_mal_asignados_seguros_alcance_hubs": [
+    {
+      "titulo": "Barbarians",
+      "asignado_a": "movie 2021 (GB)",
+      "categoria_top10": "TV (Non-English)",
+      "horas_m": 65.6
+    },
+    {
+      "titulo": "Blackout",
+      "asignado_a": "movie 2024 (IN)",
+      "categoria_top10": "Films (English)",
+      "horas_m": 33.2
+    },
+    {
+      "titulo": "My Happy Marriage",
+      "asignado_a": "movie 2023 (JP)",
+      "categoria_top10": "TV (Non-English)",
+      "horas_m": 29.0
+    },
+    {
+      "titulo": "First Love",
+      "asignado_a": "movie 2019 (JP)",
+      "categoria_top10": "TV (Non-English)",
+      "horas_m": 28.6
+    },
+    {
+      "titulo": "Love Is in the Air",
+      "asignado_a": "tvSeries 2020 (TR)",
+      "categoria_top10": "Films (English)",
+      "horas_m": 28.0
+    },
+    {
+      "titulo": "The Stranger",
+      "asignado_a": "tvMiniSeries 2020 (GB)",
+      "categoria_top10": "Films (English)",
+      "horas_m": 26.2
+    },
+    {
+      "titulo": "War Sailor",
+      "asignado_a": "movie 2022 (NO)",
+      "categoria_top10": "TV (Non-English)",
+      "horas_m": 13.6
+    },
+    {
+      "titulo": "Kingdom",
+      "asignado_a": "tvSeries 2019 (KR)",
+      "categoria_top10": "Films (Non-English)",
+      "horas_m": 9.9
+    }
+  ],
+  "ejemplos_mal_asignados_seguros_EEUU": [
+    {
+      "titulo": "Dahmer",
+      "asignado_a": "movie 2002",
+      "categoria_top10": "TV (English)",
+      "horas_m": 962.5
+    },
+    {
+      "titulo": "The Lincoln Lawyer",
+      "asignado_a": "movie 2011",
+      "categoria_top10": "TV (English)",
+      "horas_m": 641.3
+    },
+    {
+      "titulo": "The Watcher",
+      "asignado_a": "movie 2000",
+      "categoria_top10": "TV (English)",
+      "horas_m": 395.0
+    }
+  ],
+  "caso_cafe_con_aroma_de_mujer": [
+    {
+      "asignado_a": "tvSeries 1993 (CO, 826 votos)",
+      "primera_semana_top10": "2022-01-02",
+      "horas_m": 813.5,
+      "marcado_sospechoso": true,
+      "dentro_del_alcance_de_hubs": false
+    }
+  ]
+}

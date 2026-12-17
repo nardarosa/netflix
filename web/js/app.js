@@ -203,15 +203,20 @@ async function loadOfflineRecommenderMetrics() {
     const data = await res.json();
     const box = document.getElementById("debug-offline-benchmark");
     if (!box || !data || !data.models || !data.models.Hibrido_NLP_Grafo_v5) return;
-    // Comparación justa: mismo segmento de candidatos (< 350k votos) del que salen los objetivos ocultos
-    const fair = (data.scenarios && data.scenarios.pool_nicho_menos_350k) || data.models;
-    const hyb = fair.Hibrido_NLP_Grafo_v5;
-    const cg = fair.Solo_Contenido_y_Grafo || {};
-    const gen = fair.Baseline_Solo_Generos || {};
-    const pop = fair.Baseline_Popularidad || {};
+    // Dos escenarios: pool de nicho (< 350k votos, mismo segmento que los objetivos) y catálogo completo
+    const niche = (data.scenarios && data.scenarios.pool_nicho_menos_350k) || data.models;
+    const full = (data.scenarios && data.scenarios.catalogo_completo) || data.models;
+    const boot = data.paired_bootstrap_hybrid_vs_popularity || {};
+    const fmtCI = (b) => b ? `${b.diff_recall_pp >= 0 ? "+" : ""}${b.diff_recall_pp} p.p. [${b.ci95_low_pp}; ${b.ci95_high_pp}]` : "—";
+    const hybN = niche.Hibrido_NLP_Grafo_v5, hybF = full.Hibrido_NLP_Grafo_v5;
+    const popN = niche.Baseline_Popularidad || {}, popF = full.Baseline_Popularidad || {};
+    const popImdbN = niche.Baseline_Popularidad_IMDb || {};
+    const cg = niche.Solo_Contenido_y_Grafo || {};
+    const gen = niche.Baseline_Solo_Generos || {};
     box.innerHTML = `
-      <div><strong style="color:#46d369;">Híbrido (contenido + CF + grafo + LambdaMART):</strong> Recall@${data.k || 10} <strong>${hyb.recall_at_k}%</strong> | NDCG <strong>${Number(hyb.ndcg_at_k).toFixed(3)}</strong></div>
-      <div style="color:#888;">Popularidad: ${pop.recall_at_k}% • Contenido+Grafo: ${cg.recall_at_k}% • Géneros: ${gen.recall_at_k}% (pool &lt; 350k votos; ${data.n_sessions_evaluated} sesiones de ${data.n_distinct_users ?? "—"} usuarios)</div>
+      <div><strong style="color:#46d369;">Híbrido (contenido + CF + grafo + LambdaMART):</strong> Recall@${data.k || 10} <strong>${hybN.recall_at_k}%</strong> (nicho &lt; 350k votos) • <strong>${hybF.recall_at_k}%</strong> (catálogo completo) • NDCG ${Number(hybN.ndcg_at_k).toFixed(3)}</div>
+      <div style="color:#888;">Popularidad MovieLens (usuarios que calificaron): ${popN.recall_at_k}% nicho • ${popF.recall_at_k}% catálogo completo. Diferencia del híbrido: ${fmtCI(boot.pool_nicho_menos_350k)} en nicho (sin diferencia clara) y ${fmtCI(boot.catalogo_completo)} en catálogo completo.</div>
+      <div style="color:#888;">Referencias en nicho: popularidad IMDb ${popImdbN.recall_at_k ?? "—"}% • Contenido+Grafo ${cg.recall_at_k}% • Géneros ${gen.recall_at_k}% • Cobertura del híbrido ${hybN.catalog_coverage_pct}% del catálogo (popularidad ${popN.catalog_coverage_pct}%). ${data.n_sessions_evaluated} sesiones de ${data.n_distinct_users ?? "—"} usuarios.</div>
     `;
   } catch (err) {
     console.warn("[Metrics] Error cargando benchmark offline:", err);
@@ -1790,7 +1795,7 @@ function renderWorldMapPlotly(ranking, metricKey) {
 
   const validRows = ranking.filter(r => r.iso3 && r.iso3.length === 3);
   const locations = validRows.map(r => r.iso3);
-  const zValues = validRows.map(r => Number(r[metricKey] || 0));
+  const zValues = validRows.map(r => (r[metricKey] === null || r[metricKey] === undefined) ? null : Number(r[metricKey]));
   const customData = validRows.map(r => r.codigo_pais);
   const hoverTexts = validRows.map(r =>
     `<b>${r.pais}</b><br>` +
@@ -1798,7 +1803,7 @@ function renderWorldMapPlotly(ranking, metricKey) {
     `Índice Potencial: <b>${r.potential_score}/100</b><br>` +
     `Potencial Ajustado Sesgo IMDb: <b>${r.bias_adjusted_score}/100</b> (${r.selection_bias_multiplier}x)<br>` +
     `Costo Mediano Auditado TMDB: <b>USD ${r.median_budget_usd_m}M</b> / título<br>` +
-    `Eficiencia Capital: ${r.eficiencia_horas_por_usd_m}M horas / USD 1M<br>` +
+    `Eficiencia (películas): ${r.eficiencia_horas_por_usd_m != null ? r.eficiencia_horas_por_usd_m + "M horas / USD 1M" : "n/d (muestra insuficiente: " + r.peliculas_top10_n + " películas en Top 10, " + r.peliculas_auditadas_n + " presupuestos)"}<br>` +
     `Rating Bayesiano: ★ ${r.rating_bayesiano_medio} (${r.rating_lift > 0 ? '+' : ''}${r.rating_lift})<br>` +
     `Alcance Promedio: ${r.promedio_regiones} países (${r.multiplicador_doblaje}x con doblaje)<br>` +
     `Horas Netflix Top 10: ${r.millones_horas_netflix}M h<br>` +

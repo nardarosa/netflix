@@ -31,11 +31,13 @@ from sklearn.metrics.pairwise import cosine_similarity
 sys.path.append(str(Path(__file__).resolve().parent.parent))
 from config import PARQUET_DIR, REPORTS_DIR
 from src.stage5_recommender import CrossBorderRecommender
+from src.ml_popularity import movielens_popularity_scores
 
 NICHE_MAX_VOTES = 350_000
 EVAL_SESSIONS = 250
 MODEL_LABELS = {
-    "Baseline_Popularidad": "Popularidad (lo más votado y mejor puntuado)",
+    "Baseline_Popularidad": "Popularidad MovieLens (más usuarios que la calificaron)",
+    "Baseline_Popularidad_IMDb": "Popularidad IMDb (más votos y mejor puntuada; referencia anterior)",
     "Baseline_Solo_Generos": "Solo géneros",
     "Solo_Contenido_y_Grafo": "Contenido (TF-IDF + LSA) + grafo de actores",
     "Hibrido_NLP_Grafo_v5": "Híbrido: contenido + CF MovieLens + grafo + LambdaMART",
@@ -139,7 +141,9 @@ def run_offline_recommender_benchmark(max_sessions: int = EVAL_SESSIONS, k: int 
     niche_mask = votes < NICHE_MAX_VOTES
     bayes_norm = (df_eval["bayesian_rating"].values / 10.0).astype(np.float32)
     log_votes = (np.log1p(votes) / np.log1p(votes.max())).astype(np.float32)
-    pop_scores_global = 0.65 * log_votes + 0.35 * bayes_norm
+    pop_scores_imdb = 0.65 * log_votes + 0.35 * bayes_norm
+    # Baseline principal (definición de la clase): usuarios distintos de MovieLens que calificaron cada película
+    pop_scores_movielens = movielens_popularity_scores(df_eval["tconst"].tolist(), tie_break_log_votes=log_votes)
 
     score_arrays = {m: [] for m in MODEL_LABELS}
     targets = []
@@ -147,8 +151,9 @@ def run_offline_recommender_benchmark(max_sessions: int = EVAL_SESSIONS, k: int 
         hist_set = set(history_idxs)
         targets.append(target_idx)
 
-        # 1. Popularidad
-        s_pop = pop_scores_global.astype(np.float64).copy()
+        # 1. Popularidad (MovieLens = baseline principal; IMDb = referencia anterior)
+        s_pop = pop_scores_movielens.astype(np.float64).copy()
+        s_pop_imdb = pop_scores_imdb.astype(np.float64).copy()
 
         # 2. Solo géneros
         u_gen = np.asarray(genre_matrix[history_idxs].mean(axis=0))
@@ -193,6 +198,7 @@ def run_offline_recommender_benchmark(max_sessions: int = EVAL_SESSIONS, k: int 
 
         for m_name, arr in [
             ("Baseline_Popularidad", s_pop),
+            ("Baseline_Popularidad_IMDb", s_pop_imdb),
             ("Baseline_Solo_Generos", s_gen),
             ("Solo_Contenido_y_Grafo", s_cg),
             ("Hibrido_NLP_Grafo_v5", s_hyb),
@@ -207,6 +213,10 @@ def run_offline_recommender_benchmark(max_sessions: int = EVAL_SESSIONS, k: int 
 
     hyb_vs_pop = {
         sc: _paired_bootstrap_diff(mm["Hibrido_NLP_Grafo_v5"]["_hit_vector"], mm["Baseline_Popularidad"]["_hit_vector"])
+        for sc, mm in [("catalogo_completo", full_metrics), ("pool_nicho_menos_350k", niche_metrics)]
+    }
+    hyb_vs_pop_imdb = {
+        sc: _paired_bootstrap_diff(mm["Hibrido_NLP_Grafo_v5"]["_hit_vector"], mm["Baseline_Popularidad_IMDb"]["_hit_vector"])
         for sc, mm in [("catalogo_completo", full_metrics), ("pool_nicho_menos_350k", niche_metrics)]
     }
     hyb_vs_cg = _paired_bootstrap_diff(
@@ -239,7 +249,13 @@ def run_offline_recommender_benchmark(max_sessions: int = EVAL_SESSIONS, k: int 
             "catalogo_completo": full_metrics,
             "pool_nicho_menos_350k": niche_metrics,
         },
+        "popularity_baseline_definition": (
+            "Baseline_Popularidad = cantidad de usuarios distintos de MovieLens que calificaron la película "
+            "(calificaciones de entrenamiento, sin los pares objetivo). Baseline_Popularidad_IMDb = votos y rating de IMDb "
+            "(referencia anterior)."
+        ),
         "paired_bootstrap_hybrid_vs_popularity": hyb_vs_pop,
+        "paired_bootstrap_hybrid_vs_popularity_imdb": hyb_vs_pop_imdb,
         "paired_bootstrap_hybrid_vs_content_graph_niche": hyb_vs_cg,
     }
 
@@ -275,13 +291,19 @@ def run_offline_recommender_benchmark(max_sessions: int = EVAL_SESSIONS, k: int 
 
 ## ¿La diferencia es robusta? (bootstrap pareado, 5.000 remuestreos de sesiones)
 
-* Híbrido vs. popularidad (pool de nicho): {hyb_vs_pop['pool_nicho_menos_350k']['diff_recall_pp']} p.p.
+* Híbrido vs. popularidad MovieLens (pool de nicho): {hyb_vs_pop['pool_nicho_menos_350k']['diff_recall_pp']} p.p.
   (IC 95%: {hyb_vs_pop['pool_nicho_menos_350k']['ci95_low_pp']} a {hyb_vs_pop['pool_nicho_menos_350k']['ci95_high_pp']} p.p.)
+* Híbrido vs. popularidad MovieLens (catálogo completo): {hyb_vs_pop['catalogo_completo']['diff_recall_pp']} p.p.
+  (IC 95%: {hyb_vs_pop['catalogo_completo']['ci95_low_pp']} a {hyb_vs_pop['catalogo_completo']['ci95_high_pp']} p.p.)
+* Híbrido vs. popularidad IMDb (pool de nicho, referencia anterior): {hyb_vs_pop_imdb['pool_nicho_menos_350k']['diff_recall_pp']} p.p.
+  (IC 95%: {hyb_vs_pop_imdb['pool_nicho_menos_350k']['ci95_low_pp']} a {hyb_vs_pop_imdb['pool_nicho_menos_350k']['ci95_high_pp']} p.p.)
 * Híbrido vs. contenido + grafo (pool de nicho): {hyb_vs_cg['diff_recall_pp']} p.p.
   (IC 95%: {hyb_vs_cg['ci95_low_pp']} a {hyb_vs_cg['ci95_high_pp']} p.p.)
 
-Lectura: en el escenario A la popularidad recomienda casi siempre títulos con más de 350k votos, que por
-construcción nunca son el objetivo. En el escenario B todos compiten en el mismo segmento.
+**Definición de popularidad.** El baseline principal es el de la clase: cuántos usuarios distintos de MovieLens
+calificaron cada película, contados con las calificaciones de entrenamiento (sin los pares objetivo ocultos).
+La popularidad por votos de IMDb queda como referencia, porque recomienda blockbusters que por construcción
+nunca son el objetivo en el escenario A.
 """
     md_out.write_text(md_text, encoding="utf-8")
     print(f"[Eval MovieLens] Resultados guardados en {json_out.name}")

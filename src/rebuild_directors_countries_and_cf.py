@@ -21,7 +21,7 @@ from sklearn.preprocessing import normalize
 
 import sys
 sys.path.append(str(Path(__file__).resolve().parent.parent))
-from config import DATA_DIR, PARQUET_DIR, PARQUET_FILES, RAW_DATASETS
+from config import DATA_DIR, PARQUET_DIR, PARQUET_FILES, RAW_DATASETS, REPORTS_DIR
 
 
 HISTORICAL_ISO_REMAP = {
@@ -330,9 +330,42 @@ def build_movielens_collaborative_filtering(target_max_votes: int | None = 350_0
 
     pd.DataFrame(eval_rows).to_parquet(out_sessions_p, engine="pyarrow", compression="snappy", index=False)
 
-    # Filtrar las celdas held-out ANTES de entrenar SVD para garantizar CERO DATA LEAKAGE
+    # Filtrar las celdas held-out ANTES de entrenar SVD para evitar que el modelo vea la respuesta
     train_mask = [((int(u), tc) not in held_out_pairs) for u, tc in zip(merged["userId"], merged["tconst"])]
     train_df = merged[train_mask].copy()
+
+    # Popularidad según MovieLens (baseline de la clase): cuántos usuarios distintos calificaron cada película.
+    # Se cuenta con las mismas calificaciones que usa el filtrado colaborativo (sin los pares objetivo ocultos).
+    # Es un agregado por película, no guarda historiales de usuarios.
+    pop_df = (
+        train_df.groupby("tconst")
+        .agg(n_raters=("userId", "nunique"), mean_rating=("rating", "mean"))
+        .reset_index()
+    )
+    pop_df["mean_rating"] = pop_df["mean_rating"].round(3)
+    pop_df.to_parquet(PARQUET_DIR / "movielens_item_popularity.parquet", engine="pyarrow", compression="snappy", index=False)
+
+    # Cuánto de MovieLens se usa realmente (todo el archivo; el único recorte es quedarse con títulos del catálogo
+    # internacional sin EE. UU.)
+    ml_usage = {
+        "dataset": "MovieLens ml-latest-small",
+        "ratings_total": int(len(ratings_df)),
+        "users_total": int(ratings_df["userId"].nunique()),
+        "movies_rated_total": int(ratings_df["movieId"].nunique()),
+        "movies_in_links_csv": int(len(links_df)),
+        "movies_linked_to_international_catalog": int(links_valid["tconst"].nunique()),
+        "ratings_on_international_catalog": int(len(merged)),
+        "pct_ratings_on_international_catalog": round(100.0 * len(merged) / max(1, len(ratings_df)), 2),
+        "users_with_ratings_on_international_catalog": int(merged["userId"].nunique()),
+        "ratings_ge_3_5_on_international_catalog": int(len(high_liked)),
+        "users_with_4plus_liked_titles": int(sum(1 for _, g in high_liked.groupby("userId") if g["tconst"].nunique() >= 4)),
+        "users_with_sessions": int(len(per_user_sessions)),
+        "sessions_total": int(len(eval_rows)),
+        "held_out_pairs_removed_from_training": int(len(held_out_pairs)),
+        "training_ratings_after_holdout": int(len(train_df)),
+        "popularity_definition": "usuarios distintos de MovieLens que calificaron la película (calificaciones de entrenamiento)",
+    }
+    (REPORTS_DIR / "movielens_usage.json").write_text(json.dumps(ml_usage, indent=2, ensure_ascii=False), encoding="utf-8")
 
     # Centrar por media del usuario (corrige usuarios estrictos vs generosos)
     user_means = train_df.groupby("userId")["rating"].transform("mean")

@@ -701,13 +701,15 @@ def render_figure_9_recommender_pr_curve(metrics: dict) -> Path:
         if len(valid_sessions) >= eval_cap:
             break
 
-    pop_scores_global = 0.65 * log_votes + 0.35 * bayes_norm
+    # Baseline de popularidad de la clase: usuarios distintos de MovieLens que calificaron cada película
+    from src.ml_popularity import movielens_popularity_scores
+    pop_scores_global = movielens_popularity_scores(df_eval["tconst"].tolist(), tie_break_log_votes=log_votes)
     k_grid = [1, 2, 3, 5, 10, 15, 20, 30, 50, 75, 100]
     ranks_map = {m: [] for m in ["Baseline_Popularidad", "Baseline_Solo_Generos", "Solo_Contenido_y_Grafo", "Hibrido_NLP_Grafo_v5"]}
 
     for history_idxs, target_idx in valid_sessions:
         hist_set = set(history_idxs)
-        s_pop = pop_scores_global.copy()
+        s_pop = pop_scores_global.astype(np.float64).copy()
         s_gen = 0.78 * cosine_similarity(np.asarray(genre_matrix[history_idxs].mean(axis=0)), genre_matrix).flatten() + 0.22 * bayes_norm
 
         u_meta = np.asarray(meta_eval[history_idxs].mean(axis=0))
@@ -771,7 +773,7 @@ def render_figure_9_recommender_pr_curve(metrics: dict) -> Path:
     # Baselines en gris sin marcadores intermedios (cero desorden)
     baselines_cfg = [
         ("Baseline_Solo_Generos", SWD_PALETTE["context_light"], ":", 1.8, "Solo Géneros"),
-        ("Baseline_Popularidad", SWD_PALETTE["context_mid"], "-.", 1.9, "Popularidad Global"),
+        ("Baseline_Popularidad", SWD_PALETTE["context_mid"], "-.", 1.9, "Popularidad MovieLens"),
         ("Solo_Contenido_y_Grafo", SWD_PALETTE["context_dark"], "--", 1.9, "Contenido + Grafo 2-Hop"),
     ]
     label_cfg = {
@@ -843,8 +845,8 @@ def render_figure_9_recommender_pr_curve(metrics: dict) -> Path:
 
     add_swd_header_and_footer(
         fig,
-        action_title=f"En cine internacional (sin EE. UU.), LambdaMART multiplica por {fmt_dec_es(lift_pop, 1, 'x')} el acierto Top-10 frente a Popularidad",
-        subtitle="Curva Precision@K vs. Recall@K (K = 1..100) bajo protocolo Leave-One-Out temporal 100% internacional en MovieLens",
+        action_title=f"El híbrido gana en el Top-10 ({fmt_dec_es(lift_pop, 1, 'x')} la popularidad), pero esta lo alcanza en listas largas",
+        subtitle="Precision@K vs. Recall@K (K = 1..100), catálogo completo (1.776 títulos). En el pool de nicho el Recall@10 es parecido al de popularidad",
         footnote=f"Fuente: GroupLens MovieLens Internacional (excl. US) | N = {len(valid_sessions)} usuarios humanos reales sobre {fmt_int_es(len(df_eval))} películas no-US.",
     )
 

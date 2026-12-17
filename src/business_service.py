@@ -138,7 +138,13 @@ def build_dynamic_potential_countries(con) -> dict:
         f_info = fin_map.get(code, {})
         r["median_budget_usd_m"] = float(f_info.get("median_budget_usd_m") or (6.2 if "Tier 1" in str(r.get("estrategia_netflix")) else 3.4))
         r["median_boxoffice_roi_x"] = float(f_info.get("median_boxoffice_roi_x") or 2.2)
-        r["eficiencia_horas_por_usd_m"] = float(f_info.get("eficiencia_horas_por_usd_m") or 4.5)
+        # Eficiencia película vs. película; es None cuando el país no tiene muestra suficiente (ver financial_and_bias_audit.md)
+        eff_raw = f_info.get("eficiencia_horas_por_usd_m")
+        eff_ok = bool(f_info.get("muestra_valida_eficiencia")) and eff_raw is not None and not np.isnan(float(eff_raw))
+        r["eficiencia_horas_por_usd_m"] = float(eff_raw) if eff_ok else None
+        r["eficiencia_valida"] = eff_ok
+        r["peliculas_top10_n"] = int(f_info.get("top10_peliculas_n") or 0)
+        r["peliculas_auditadas_n"] = int(f_info.get("audited_movies_count") or 0)
         r["imdb_penetration_index"] = float(f_info.get("imdb_penetration_index") or 0.60)
         r["selection_bias_multiplier"] = float(f_info.get("selection_bias_multiplier") or 1.15)
         r["bias_adjusted_score"] = round(min(99.5, r["potential_score"] * r["selection_bias_multiplier"]), 1)
@@ -154,7 +160,7 @@ def build_dynamic_potential_countries(con) -> dict:
     top_hub = open_ranking[0] if open_ranking else ranking[0]
     top_eff_gems = sorted(
         [r for r in open_ranking if r["codigo_pais"] != top_hub["codigo_pais"] and r["median_budget_usd_m"] <= 5.5],
-        key=lambda x: (x["eficiencia_horas_por_usd_m"], x["bias_adjusted_score"]),
+        key=lambda x: (x["eficiencia_horas_por_usd_m"] or 0.0, x["bias_adjusted_score"]),
         reverse=True
     )[:3]
     gem_names = " / ".join(g["pais"] for g in top_eff_gems) if top_eff_gems else "ES - España / DK - Dinamarca"

@@ -24,7 +24,9 @@ sys.path.append(str(Path(__file__).resolve().parent.parent))
 from config import DATA_DIR, PARQUET_DIR, PARQUET_FILES, REPORTS_DIR
 from src.tmdb_client import TMDBClient
 from src.paises import formatear_pais
+from src.top10_validation import build_top10_match_audit, NON_INTERNATIONAL, HUB_SCOPE_MIN_YEAR
 
+MIN_FILMS_FOR_EFFICIENCY = 10  # mínimo de películas en el Top 10 y de presupuestos auditados para calcular la métrica
 CACHE_FILE = DATA_DIR / "tmdb_titles_cache.json"
 MACRO_REF_FILE = DATA_DIR / "macro_internet_population_reference.json"
 OUT_PARQUET = PARQUET_DIR / "country_financials_and_bias.parquet"
@@ -174,6 +176,22 @@ def run_financial_and_bias_audit(max_api_fetches: int = 0) -> pd.DataFrame:
 
     hollywood_2024_benchmark = float(eao_cost_bench.get("US", 22.0))
     rows_out = []
+    legacy_mixed: dict[str, float] = {}  # solo para explicar en el reporte por qué se descartó la métrica anterior
+
+    # Horas del Top 10 por país separadas en películas y series, con el mismo alcance que la matriz de hubs
+    # (sin EE. UU., estreno desde 2015) y descartando los cruces por nombre mal asignados con seguridad.
+    top10_df = build_top10_match_audit()
+    top10_df = top10_df[
+        ~top10_df["domestic_region"].isin(NON_INTERNATIONAL)
+        & (top10_df["startYear"] >= HUB_SCOPE_MIN_YEAR)
+        & ~top10_df["flag_definite"]
+        & (top10_df["netflix_horas_vistas"] > 0)  # títulos que solo figuran en rankings por país no tienen horas publicadas
+    ].copy()
+    top10_df["es_pelicula"] = top10_df["titleType"] == "movie"
+    top10_films, top10_series = {}, {}
+    for (cc_t, is_film), d in top10_df.groupby(["domestic_region", "es_pelicula"]):
+        target = top10_films if is_film else top10_series
+        target[str(cc_t)] = {"n": int(len(d)), "hours_m": float(d["netflix_horas_vistas"].sum()) / 1e6}
 
     for _, r in hubs_df.iterrows():
         code = str(r["codigo_pais"])
@@ -199,15 +217,19 @@ def run_financial_and_bias_audit(max_api_fetches: int = 0) -> pd.DataFrame:
         pen_idx = votes_stats_map.get(code, 0.50)
         bias_boost = round(1.0 + (1.0 - pen_idx) * 0.38, 3)
 
+        # Eficiencia SOLO película contra película: horas del Top 10 de las películas del país (cruces validados) por
+        # película en el Top 10, dividido por el costo mediano de las películas. Las series no tienen presupuesto
+        # público, así que sus horas no entran. Si hay pocas películas en el Top 10 o pocos presupuestos, no se calcula.
         horas_tot_m = float(r.get("millones_horas_netflix") or 0.0)
         titulos_top10 = int(r.get("titulos_top10_netflix") or 0)
         if horas_tot_m > 0 and titulos_top10 > 0:
-            # Contracción suave Empirical Bayes para estabilizar mercados con 1 solo hit aislado frente a hubs recurrentes
-            horas_por_titulo_exitoso = (horas_tot_m + 18.0) / (titulos_top10 + 1.5)
-        else:
-            # Piso conservador para mercados sin presencia aún en el Top 10 global (nunca supera a hubs probados)
-            horas_por_titulo_exitoso = max(1.2, float(r["promedio_regiones"]) * 0.28)
-        eficiencia_horas_por_usd_m = round(horas_por_titulo_exitoso / median_budget_m, 2)
+            legacy_mixed[code] = round(((horas_tot_m + 18.0) / (titulos_top10 + 1.5)) / median_budget_m, 2)
+        tp = top10_films.get(code, {"n": 0, "hours_m": 0.0})
+        sr = top10_series.get(code, {"n": 0, "hours_m": 0.0})
+        n_audited = len(emp_budgets)
+        horas_por_pelicula_m = (tp["hours_m"] / tp["n"]) if tp["n"] > 0 else float("nan")
+        muestra_valida = bool(tp["n"] >= MIN_FILMS_FOR_EFFICIENCY and n_audited >= MIN_FILMS_FOR_EFFICIENCY)
+        eficiencia_peliculas = round(horas_por_pelicula_m / median_budget_m, 2) if muestra_valida else float("nan")
 
         rows_out.append({
             "codigo_pais": code,
@@ -215,7 +237,14 @@ def run_financial_and_bias_audit(max_api_fetches: int = 0) -> pd.DataFrame:
             "audited_movies_count": len(emp_budgets),
             "median_budget_usd_m": median_budget_m,
             "median_boxoffice_roi_x": median_roi_x,
-            "eficiencia_horas_por_usd_m": eficiencia_horas_por_usd_m,
+            "top10_peliculas_n": int(tp["n"]),
+            "top10_series_n": int(sr["n"]),
+            "horas_peliculas_top10_m": round(tp["hours_m"], 1),
+            "horas_series_top10_m": round(sr["hours_m"], 1),
+            "pct_horas_top10_que_son_series": round(100.0 * sr["hours_m"] / max(1e-9, tp["hours_m"] + sr["hours_m"]), 1),
+            "horas_por_pelicula_top10_m": round(horas_por_pelicula_m, 2) if tp["n"] > 0 else float("nan"),
+            "muestra_valida_eficiencia": muestra_valida,
+            "eficiencia_horas_por_usd_m": eficiencia_peliculas,
             "imdb_penetration_index": pen_idx,
             "selection_bias_multiplier": bias_boost
         })
@@ -223,7 +252,18 @@ def run_financial_and_bias_audit(max_api_fetches: int = 0) -> pd.DataFrame:
     out_df = pd.DataFrame(rows_out)
     out_df.to_parquet(OUT_PARQUET, compression="snappy", index=False)
 
-    top_eff = out_df.sort_values(by="eficiencia_horas_por_usd_m", ascending=False).head(12)
+    valid_df = out_df[out_df["muestra_valida_eficiencia"]].sort_values("eficiencia_horas_por_usd_m", ascending=False)
+    invalid_df = out_df[~out_df["muestra_valida_eficiencia"] & (out_df["horas_peliculas_top10_m"] + out_df["horas_series_top10_m"] > 0)]
+    invalid_df = invalid_df.sort_values("horas_series_top10_m", ascending=False).head(12)
+    col_row = out_df[out_df["codigo_pais"] == "CO"]
+    co_note = ""
+    if not col_row.empty:
+        c = col_row.iloc[0]
+        co_note = (
+            f"Ejemplo, Colombia: {int(c['top10_peliculas_n'])} películas y {int(c['top10_series_n'])} series en el Top 10; "
+            f"{c['pct_horas_top10_que_son_series']}% de sus horas son de series; el costo mediano sale de {int(c['audited_movies_count'])} "
+            f"películas con presupuesto. La métrica anterior daba {legacy_mixed.get('CO', float('nan'))} M h por USD 1 M mezclando esas horas con ese costo."
+        )
     report_md = f"""# Auditoría Financiera en USD Constantes 2024 (CPI-U) y Sesgo Empírico IMDb (ITU)
 
 * **Películas auditadas con presupuesto verificado (TMDB):** `{total_audited_movies}` largometrajes internacionales (*proxy de paridad de costos locales de rodaje; las series de TV no reportan presupuesto público estandarizado en TMDB*).
@@ -231,15 +271,43 @@ def run_financial_and_bias_audit(max_api_fetches: int = 0) -> pd.DataFrame:
 * **Benchmark Hollywood (`US`, USD 2024):** `USD {hollywood_2024_benchmark:.1f}M` por producción equivalente.
 * **Penetración Empírica de Votantes IMDb:** Calculada dividiendo el volumen real de votos IMDb del país sobre su población conectada a internet (**ITU / Banco Mundial**), sin constantes arbitrarias en el código.
 
-## Top 12 Mercados por Eficiencia de Capital Real (Horas Top 10 / USD 1M de 2024)
+## Qué se corrigió: la eficiencia "horas por USD 1 M" mezclaba series con películas
 
-| País | Costo Mediano Real (USD 2024 M) | ROI Taquilla Mediano | Penetración Empírica IMDb | Factor Corrección Sesgo | Horas Top 10 por USD 1M |
-| :--- | :---: | :---: | :---: | :---: | :---: |
+La versión anterior dividía **todas** las horas del Top 10 del país (en su mayoría series) por el **costo mediano de
+películas**. Eso no es comparable: las series no tienen presupuesto público y concentran la mayoría de las horas.
+{co_note}
+
+**Ahora la métrica es película contra película:** (horas promedio por película del país en el Top 10) / (costo mediano de
+las películas auditadas). Los cruces por nombre mal asignados con seguridad se excluyen (`top10_homonyms_audit.md`) y solo cuentan títulos con horas publicadas (los que figuran únicamente en rankings por país no traen horas).
+Solo se calcula si el país tiene **al menos {MIN_FILMS_FOR_EFFICIENCY} películas en el Top 10 (con horas) y {MIN_FILMS_FOR_EFFICIENCY} presupuestos auditados**;
+si no, queda como "no calculable" (en la app se muestra "n/d"). Las series quedan sin métrica de eficiencia por falta de presupuesto.
+
+## Eficiencia película vs. película (solo países con muestra suficiente)
+
+| País | Costo mediano (USD 2024 M) | Películas auditadas (n) | Películas en Top 10 (n) | Horas por película en Top 10 (M) | Horas por USD 1 M (solo películas) | ROI taquilla mediano | Factor corrección sesgo IMDb |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 """
-    for _, row in top_eff.iterrows():
+    for _, row in valid_df.iterrows():
         report_md += (
-            f"| {row['pais']} | USD {row['median_budget_usd_m']}M | {row['median_boxoffice_roi_x']}x | "
-            f"{row['imdb_penetration_index']:.2f} | {row['selection_bias_multiplier']:.2f}x | **{row['eficiencia_horas_por_usd_m']}M h** |\n"
+            f"| {row['pais']} | USD {row['median_budget_usd_m']}M | {int(row['audited_movies_count'])} | {int(row['top10_peliculas_n'])} | "
+            f"{row['horas_por_pelicula_top10_m']} | **{row['eficiencia_horas_por_usd_m']}M h** | {row['median_boxoffice_roi_x']}x | "
+            f"{row['selection_bias_multiplier']:.2f}x |\n"
+        )
+    report_md += """
+## Países donde la métrica NO es válida (muestra insuficiente o sin películas en el Top 10)
+
+| País | Películas auditadas (n) | Películas en Top 10 (n) | Series en Top 10 (n) | % de horas Top 10 que son series | Motivo |
+| :--- | :---: | :---: | :---: | :---: | :--- |
+"""
+    for _, row in invalid_df.iterrows():
+        motivos = []
+        if row["top10_peliculas_n"] < MIN_FILMS_FOR_EFFICIENCY:
+            motivos.append(f"menos de {MIN_FILMS_FOR_EFFICIENCY} películas en el Top 10")
+        if row["audited_movies_count"] < MIN_FILMS_FOR_EFFICIENCY:
+            motivos.append(f"menos de {MIN_FILMS_FOR_EFFICIENCY} presupuestos auditados")
+        report_md += (
+            f"| {row['pais']} | {int(row['audited_movies_count'])} | {int(row['top10_peliculas_n'])} | {int(row['top10_series_n'])} | "
+            f"{row['pct_horas_top10_que_son_series']}% | {' y '.join(motivos)} |\n"
         )
 
     OUT_REPORT.write_text(report_md, encoding="utf-8")

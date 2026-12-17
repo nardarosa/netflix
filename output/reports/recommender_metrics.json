@@ -13,7 +13,15 @@
   "targets_selection_note": "Los objetivos ocultos del parquet de sesiones se seleccionaron con < 350k votos IMDb, por eso en 'catalogo_completo' la popularidad casi no puede acertar. 'pool_nicho_menos_350k' es la comparación justa.",
   "models": {
     "Baseline_Popularidad": {
-      "label": "Popularidad (lo más votado y mejor puntuado)",
+      "label": "Popularidad MovieLens (más usuarios que la calificaron)",
+      "hits": 13,
+      "recall_at_k": 5.2,
+      "ndcg_at_k": 0.0192,
+      "intra_list_diversity": 79.0,
+      "catalog_coverage_pct": 0.84
+    },
+    "Baseline_Popularidad_IMDb": {
+      "label": "Popularidad IMDb (más votos y mejor puntuada; referencia anterior)",
       "hits": 2,
       "recall_at_k": 0.8,
       "ndcg_at_k": 0.0024,
@@ -48,7 +56,15 @@
   "scenarios": {
     "catalogo_completo": {
       "Baseline_Popularidad": {
-        "label": "Popularidad (lo más votado y mejor puntuado)",
+        "label": "Popularidad MovieLens (más usuarios que la calificaron)",
+        "hits": 13,
+        "recall_at_k": 5.2,
+        "ndcg_at_k": 0.0192,
+        "intra_list_diversity": 79.0,
+        "catalog_coverage_pct": 0.84
+      },
+      "Baseline_Popularidad_IMDb": {
+        "label": "Popularidad IMDb (más votos y mejor puntuada; referencia anterior)",
         "hits": 2,
         "recall_at_k": 0.8,
         "ndcg_at_k": 0.0024,
@@ -82,7 +98,15 @@
     },
     "pool_nicho_menos_350k": {
       "Baseline_Popularidad": {
-        "label": "Popularidad (lo más votado y mejor puntuado)",
+        "label": "Popularidad MovieLens (más usuarios que la calificaron)",
+        "hits": 38,
+        "recall_at_k": 15.2,
+        "ndcg_at_k": 0.0918,
+        "intra_list_diversity": 74.3,
+        "catalog_coverage_pct": 0.8
+      },
+      "Baseline_Popularidad_IMDb": {
+        "label": "Popularidad IMDb (más votos y mejor puntuada; referencia anterior)",
         "hits": 16,
         "recall_at_k": 6.4,
         "ndcg_at_k": 0.0318,
@@ -115,7 +139,22 @@
       }
     }
   },
+  "popularity_baseline_definition": "Baseline_Popularidad = cantidad de usuarios distintos de MovieLens que calificaron la película (calificaciones de entrenamiento, sin los pares objetivo). Baseline_Popularidad_IMDb = votos y rating de IMDb (referencia anterior).",
   "paired_bootstrap_hybrid_vs_popularity": {
+    "catalogo_completo": {
+      "diff_recall_pp": 8.4,
+      "ci95_low_pp": 3.2,
+      "ci95_high_pp": 13.6,
+      "share_bootstrap_diff_le_0_pct": 0.06
+    },
+    "pool_nicho_menos_350k": {
+      "diff_recall_pp": -0.8,
+      "ci95_low_pp": -6.8,
+      "ci95_high_pp": 5.2,
+      "share_bootstrap_diff_le_0_pct": 62.66
+    }
+  },
+  "paired_bootstrap_hybrid_vs_popularity_imdb": {
     "catalogo_completo": {
       "diff_recall_pp": 12.8,
       "ci95_low_pp": 8.4,
