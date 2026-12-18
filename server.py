@@ -310,7 +310,16 @@ def get_initial_catalog():
     hero_items = enrich_records_with_cast_and_country(hero_df.to_dict(orient="records"), deduplicate=True, limit=5)
     hero_title = hero_items[0] if hero_items else {}
 
-    def fetch_carousel(where_clause: str, order_clause: str, limit: int = 15, allowed_countries: set | None = None, max_per_country: int | None = None) -> list:
+    used_home_tconsts: set[str] = set()
+
+    def fetch_carousel(
+        where_clause: str,
+        order_clause: str,
+        limit: int = 15,
+        allowed_countries: set | None = None,
+        max_per_country: int | None = None,
+        dedup_across_home: bool = True,
+    ) -> list:
         q = f"""
         SELECT tconst, primaryTitle, originalTitle, titleType, domestic_region, startYear, runtimeMinutes, genres, 
                bayesian_rating, num_regiones, numVotes, in_netflix_top10, netflix_horas_vistas
@@ -318,12 +327,20 @@ def get_initial_catalog():
         WHERE domestic_region NOT IN ('US', 'UNKNOWN', 'XWW', 'XWG')
           AND ({where_clause})
         ORDER BY {order_clause}
-        LIMIT {limit * 5};
+        LIMIT {limit * 8};
         """
         df = con.execute(q).df()
-        items = enrich_records_with_cast_and_country(df.to_dict(orient="records"), deduplicate=True, limit=limit * 3)
+        items = enrich_records_with_cast_and_country(df.to_dict(orient="records"), deduplicate=True, limit=limit * 5)
         if allowed_countries:
             items = [it for it in items if it.get("domestic_region") in allowed_countries]
+        if dedup_across_home:
+            fresh_items = [it for it in items if it.get("tconst") not in used_home_tconsts]
+            # Si hay suficientes títulos frescos, evitar cualquier repetición entre filas del Home
+            if len(fresh_items) >= min(limit, 8):
+                items = fresh_items
+            else:
+                seen_ids = {it.get("tconst") for it in fresh_items}
+                items = fresh_items + [it for it in items if it.get("tconst") not in seen_ids]
         if max_per_country:
             diverse_out = []
             c_seen: dict[str, int] = {}
@@ -334,8 +351,13 @@ def get_initial_catalog():
                     diverse_out.append(it)
                     if len(diverse_out) >= limit:
                         break
-            return diverse_out
-        return items[:limit]
+            chosen = diverse_out
+        else:
+            chosen = items[:limit]
+        for it in chosen:
+            if it.get("tconst"):
+                used_home_tconsts.add(str(it["tconst"]))
+        return chosen
 
     carousels = [
         {
@@ -369,15 +391,23 @@ def get_initial_catalog():
         },
         {
             "id": "acclaimed",
-            "title": "Aclamadas por la Crítica (Promedio Bayesiano IMDb)",
-            "subtitle": "Puntuación ponderada estadísticamente para evitar sesgo de votos o review bombing",
-            "items": fetch_carousel("numVotes >= 50000", "bayesian_rating DESC, numVotes DESC")
+            "title": "Cine Aclamado por la Crítica (Promedio Bayesiano IMDb)",
+            "subtitle": "Películas internacionales con máxima puntuación ponderada para evitar sesgo por pocos votos",
+            "items": fetch_carousel(
+                "titleType = 'movie' AND numVotes >= 50000",
+                "bayesian_rating DESC, numVotes DESC",
+                max_per_country=3,
+            )
         },
         {
             "id": "series_top",
             "title": "Series Aclamadas para Maratonear (Temporadas y Episodios)",
-            "subtitle": "Incluye curva de retención por episodio, capítulo gancho (Hook) y duraciones",
-            "items": fetch_carousel("titleType IN ('tvSeries', 'tvMiniSeries') AND numVotes >= 30000", "bayesian_rating DESC, netflix_horas_vistas DESC")
+            "subtitle": "Series de ficción con curva de retención por episodio, capítulo gancho (Hook) y duraciones",
+            "items": fetch_carousel(
+                "titleType IN ('tvSeries', 'tvMiniSeries') AND genres NOT LIKE '%Documentary%' AND numVotes >= 30000",
+                "bayesian_rating DESC, netflix_horas_vistas DESC",
+                max_per_country=3,
+            )
         },
         {
             "id": "spanish_latam",
